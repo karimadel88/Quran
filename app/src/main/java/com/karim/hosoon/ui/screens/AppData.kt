@@ -20,6 +20,7 @@ class AppSnapshot(
     val tests: List<TestResult>,
     val sessions: List<SheikhSession>,
     val correctAnswers: Int,
+    val hadiths: List<com.karim.hosoon.data.MemorizedHadith> = emptyList(),
 ) {
     val memorizedSet: Set<Int> = memorized.map { it.page }.toSet()
 }
@@ -42,5 +43,7 @@ fun rememberAppSnapshot(): AppSnapshot {
     val sessions by sessionsFlow.collectAsState(emptyList())
     val correctFlow = remember { db.tests().observeCorrectCount() }
     val correct by correctFlow.collectAsState(0)
-    return AppSnapshot(memorized, todayLog ?: DayLog(t), logs, mistakes, tests, sessions, correct)
+    val hadithFlow = remember { db.hadiths().observeAll() }
+    val hadiths by hadithFlow.collectAsState(emptyList())
+    return AppSnapshot(memorized, todayLog ?: DayLog(t), logs, mistakes, tests, sessions, correct, hadiths)
 }

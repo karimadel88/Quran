@@ -143,6 +143,10 @@ fun AppRoot(open: String?) {
                 composable("mistakes") { MistakesScreen() }
                 composable("memorized") { MemorizedScreen() }
                 composable("settings") { SettingsScreen() }
+                composable("hadith?pos={pos}", arguments = listOf(navArgument("pos") { type = NavType.IntType; defaultValue = -1 })) {
+                    com.karim.hosoon.ui.screens.HadithScreen(it.arguments!!.getInt("pos"))
+                }
+                composable("hadiths") { com.karim.hosoon.ui.screens.HadithListScreen() }
                 composable("achievements") { com.karim.hosoon.ui.screens.AchievementsScreen() }
             }
         }

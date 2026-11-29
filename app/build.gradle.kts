@@ -14,8 +14,8 @@ android {
         applicationId = "com.karim.hosoon"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
     }
 
     // Personal app: a fixed key kept in the repo so every build (any machine) can update the installed app.
@@ -53,12 +53,16 @@ android {
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
                 it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
                 it.maxHeapSize = "3g"
+                it.forkEvery = 1 // isolate Robolectric/Compose state between test classes
             }
         }
     }
     lint {
         checkReleaseBuilds = false
         abortOnError = false
+    }
+    sourceSets {
+        getByName("debug").assets.srcDir("$projectDir/schemas") // for MigrationTestHelper in unit tests
     }
     androidResources {
         noCompress += "tsv"
@@ -97,5 +101,6 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.39.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.39.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("androidx.room:room-testing:2.6.1")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

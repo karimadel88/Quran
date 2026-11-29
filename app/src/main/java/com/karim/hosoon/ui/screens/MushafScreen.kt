@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
@@ -143,6 +144,7 @@ fun AyahSheet(q: QuranData, a: Ayah, mistakes: List<Mistake>, onDismiss: () -> U
             Text(a.text, style = TextStyle(fontFamily = QuranFont, fontSize = 22.sp, lineHeight = 42.sp), modifier = Modifier.padding(vertical = 8.dp))
             if (!addingMistake) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ActionChip("استمع من هنا", Icons.Default.Headphones) { onDismiss(); nav.navigate(Routes.player(a.index, q.page(a.page).last().index) + "&listen=1") }
                     ActionChip("كرر الآية", Icons.Default.Repeat) { onDismiss(); nav.navigate(Routes.player(a.index, a.index)) }
                     ActionChip("كرر لآخر الصفحة", Icons.Default.Repeat) { onDismiss(); nav.navigate(Routes.player(a.index, q.page(a.page).last().index)) }
                     ActionChip("سجّل خطأ", Icons.Default.Warning) { addingMistake = true }

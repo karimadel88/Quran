@@ -37,6 +37,7 @@ data class Settings(
     val halaqaReminder: Boolean = true,
     val seenBadges: Set<String> = emptySet(),
     val celebratedDay: Long = -1,
+    val hadithEnabled: Boolean = true,
 )
 
 class SettingsRepo(context: Context) {
@@ -73,6 +74,7 @@ class SettingsRepo(context: Context) {
             halaqaReminder = prefs.getBoolean("halaqaReminder", d.halaqaReminder),
             seenBadges = prefs.getString("seenBadges", "")!!.split(',').filter { it.isNotBlank() }.toSet(),
             celebratedDay = prefs.getLong("celebratedDay", d.celebratedDay),
+            hadithEnabled = prefs.getBoolean("hadithEnabled", d.hadithEnabled),
         )
     }
 
@@ -104,6 +106,7 @@ class SettingsRepo(context: Context) {
             .putBoolean("halaqaReminder", s.halaqaReminder)
             .putString("seenBadges", s.seenBadges.joinToString(","))
             .putLong("celebratedDay", s.celebratedDay)
+            .putBoolean("hadithEnabled", s.hadithEnabled)
             .apply()
         _flow.value = s
     }

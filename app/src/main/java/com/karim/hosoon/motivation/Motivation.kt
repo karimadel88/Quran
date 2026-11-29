@@ -68,6 +68,7 @@ data class Stats(
     val excellent: Int,
     val correctAnswers: Int,
     val fixedMistakes: Int,
+    val hadiths: Int = 0,
 )
 
 fun computeStats(
@@ -78,6 +79,7 @@ fun computeStats(
     mistakes: List<Mistake>,
     correctAnswers: Int,
     today: Long,
+    hadiths: Int = 0,
 ): Stats {
     val set = memorized.map { it.page }.toSet()
     val juzDone = (1..JUZ_COUNT).count { j -> q.pagesOfJuz(j).all { it in set } }
@@ -93,10 +95,11 @@ fun computeStats(
         excellent = attended.count { it.grade == 0 },
         correctAnswers = correctAnswers,
         fixedMistakes = mistakes.count { it.resolved },
+        hadiths = hadiths,
     )
 }
 
-enum class BadgeKind { PAGES, JUZ, STREAK, DAY, HALAQA, TEST }
+enum class BadgeKind { PAGES, JUZ, STREAK, DAY, HALAQA, TEST, HADITH }
 
 data class Badge(
     val id: String,
@@ -129,5 +132,8 @@ val BADGES = listOf(
     Badge("halaqa10", "ملازم الحلقة", "١٠ حلقات", BadgeKind.HALAQA, 10) { it.sessions },
     Badge("excellent5", "ممتاز × ٥", "خمس حلقات بتقدير ممتاز", BadgeKind.HALAQA, 5) { it.excellent },
     Badge("test50", "مختبر نفسه", "٥٠ إجابة صح في الاختبارات", BadgeKind.TEST, 50) { it.correctAnswers },
+    Badge("hadith1", "أول حديث", "حفظت أول حديث من البخاري", BadgeKind.HADITH, 1) { it.hadiths },
+    Badge("hadith40", "أربعون حديثًا", "٤٠ حديث محفوظ", BadgeKind.HADITH, 40) { it.hadiths },
+    Badge("hadith100", "مئة حديث", "١٠٠ حديث محفوظ", BadgeKind.HADITH, 100) { it.hadiths },
     Badge("fix10", "صلّحت أخطائي", "عشر أخطاء اتصلحت", BadgeKind.TEST, 10) { it.fixedMistakes },
 )

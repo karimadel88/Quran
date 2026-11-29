@@ -89,6 +89,27 @@ data class TestResult(
     val correct: Boolean,
 )
 
+@Entity(tableName = "hadith_memorized")
+data class MemorizedHadith(
+    @PrimaryKey val id: String,
+    /** Position in the memorization order. */
+    val position: Int,
+    val day: Long,
+    val memorizedAt: Long,
+)
+
+@Dao
+interface HadithDao {
+    @Query("SELECT * FROM hadith_memorized ORDER BY position")
+    fun observeAll(): Flow<List<MemorizedHadith>>
+
+    @Upsert
+    suspend fun upsert(h: MemorizedHadith)
+
+    @Query("DELETE FROM hadith_memorized WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
 @Dao
 interface MemorizedDao {
     @Query("SELECT * FROM memorized")
@@ -159,8 +180,8 @@ interface TestDao {
 }
 
 @Database(
-    entities = [MemorizedPage::class, DayLog::class, SheikhSession::class, Mistake::class, TestResult::class],
-    version = 1,
+    entities = [MemorizedPage::class, DayLog::class, SheikhSession::class, Mistake::class, TestResult::class, MemorizedHadith::class],
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -169,9 +190,19 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun sessions(): SessionDao
     abstract fun mistakes(): MistakeDao
     abstract fun tests(): TestDao
+    abstract fun hadiths(): HadithDao
 
     companion object {
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "hosoon.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "hosoon.db").addMigrations(MIGRATION_1_2).build()
+
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `hadith_memorized` (`id` TEXT NOT NULL, `position` INTEGER NOT NULL, " +
+                        "`day` INTEGER NOT NULL, `memorizedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+            }
+        }
     }
 }

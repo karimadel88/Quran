@@ -24,6 +24,7 @@ class HosoonApp : Application() {
         db = AppDatabase.create(this)
         settings = SettingsRepo(this)
         scope.launch { QuranRepository.load(this@HosoonApp) }
+        scope.launch { com.karim.hosoon.data.HadithRepository.load(this@HosoonApp) }
         Reminders.createChannels(this)
         Reminders.schedule(this, settings.value)
     }

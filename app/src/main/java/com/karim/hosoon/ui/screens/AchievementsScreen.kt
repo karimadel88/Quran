@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Castle
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Layers
@@ -54,6 +55,7 @@ private fun kindIcon(k: BadgeKind) = when (k) {
     BadgeKind.DAY -> Icons.Default.Castle
     BadgeKind.HALAQA -> Icons.Default.Groups
     BadgeKind.TEST -> Icons.Default.Quiz
+    BadgeKind.HADITH -> Icons.Default.AutoStories
 }
 
 /** Eight-pointed star medal (khatam), filled saffron when earned. */
@@ -92,7 +94,7 @@ fun AchievementsScreen() {
     ScreenScaffold(title = "إنجازاتي", back = true) { pad ->
         WithQuran { q ->
             val snap = rememberAppSnapshot()
-            val st = computeStats(q, snap.memorized, snap.logs, snap.sessions, snap.mistakes, snap.correctAnswers, today())
+            val st = computeStats(q, snap.memorized, snap.logs, snap.sessions, snap.mistakes, snap.correctAnswers, today(), snap.hadiths.size)
             val earned = BADGES.count { it.earned(st) }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),

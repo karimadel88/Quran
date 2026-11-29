@@ -47,6 +47,9 @@ class ScreenshotTest {
         if (QuranRepository.data.value == null) {
             QuranRepository.set(QuranRepository.parse(File("src/main/assets/surahs.tsv").readText(), File("src/main/assets/quran.tsv").readText(), File("src/main/assets/layout.tsv").readText()))
         }
+        if (com.karim.hosoon.data.HadithRepository.data.value == null) {
+            com.karim.hosoon.data.HadithRepository.set(com.karim.hosoon.data.HadithRepository.parse(File("src/main/assets/hadith.json").readText()))
+        }
         val app = HosoonApp.instance
         val t = today()
         app.settings.update {
@@ -102,6 +105,7 @@ class ScreenshotTest {
         shot("09_quiz_next")
         back()
         rule.onNodeWithText("كمّل الآية").performClick()
+        waitText("اظهر الإجابة")
         rule.onNodeWithText("اظهر الإجابة").performClick()
         shot("10_quiz_complete")
         back()
@@ -131,6 +135,24 @@ class ScreenshotTest {
         rule.onNodeWithContentDescription("إنجازاتي").performClick()
         waitText("الأوسمة")
         shot("17_achievements")
+    }
+
+    @Test fun hadithAndPlayer() {
+        seed()
+        launch()
+        waitText("ورد النهارده")
+        rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToIndex(3)
+        shot("18_home_hadith")
+        rule.onNodeWithText("إنما الأعمال", substring = true).performClick()
+        waitText("حديث للحفظ")
+        shot("19_hadith")
+        rule.onNodeWithText("أول حرف").performClick()
+        rule.onNodeWithText("الفوائد").performClick()
+        shot("20_hadith_hidden_benefits")
+        back()
+        rule.onNodeWithText("التكرار").performClick()
+        waitText("كرر كل آية")
+        shot("21_player_toggles")
     }
 
     @Test fun otherScreens() {

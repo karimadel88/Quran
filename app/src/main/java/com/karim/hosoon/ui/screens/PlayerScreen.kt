@@ -74,6 +74,17 @@ fun PlayerScreen(fromArg: Int, toArg: Int, listen: Boolean) {
     }
 }
 
+@Composable
+private fun ToggleRow(title: String, desc: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.Switch(checked, onChange)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlayerContent(q: QuranData, fromArg: Int, toArg: Int, listen: Boolean) {
@@ -100,9 +111,12 @@ private fun PlayerContent(q: QuranData, fromArg: Int, toArg: Int, listen: Boolea
     var toAyah by remember { mutableIntStateOf(if (a1.surah == a0.surah) a1.ayah else q.surah(a0.surah).ayahCount) }
     var pickSurah by remember { mutableStateOf(false) }
 
-    var each by remember { mutableIntStateOf(if (listen) 1 else s.repeatEach) }
-    var range by remember { mutableIntStateOf(if (listen) 1 else s.repeatRange) }
-    var pause by remember { mutableIntStateOf(if (listen) 0 else s.pauseMode) }
+    var each by remember { mutableIntStateOf(s.repeatEach.coerceAtLeast(2)) }
+    var range by remember { mutableIntStateOf(if (s.repeatRange == 1) 3 else s.repeatRange) }
+    var pause by remember { mutableIntStateOf(if (s.pauseMode == 0) 1 else s.pauseMode) }
+    var eachOn by remember { mutableStateOf(!listen && (s.repeatEach > 1 || (s.repeatRange == 1 && s.pauseMode == 0))) }
+    var rangeOn by remember { mutableStateOf(!listen && s.repeatRange != 1) }
+    var pauseOn by remember { mutableStateOf(!listen && s.pauseMode != 0) }
     var speed by remember { mutableFloatStateOf(s.speed) }
 
     fun currentRange(): IntRange? = if (surahMode) {
@@ -170,11 +184,17 @@ private fun PlayerContent(q: QuranData, fromArg: Int, toArg: Int, listen: Boolea
     }
 
     SectionTitle("التكرار")
-    Stepper("تكرار كل آية", each, 1..50, { each = it })
-    Stepper("تكرار المقطع كله", range, 0..50, { range = it }, display = { if (it == 0) "∞" else it.ar() })
-    Text("وقفة بعد كل آية عشان تردد:", Modifier.padding(top = 6.dp))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf("بدون", "بطول الآية", "ضعف الآية").forEachIndexed { i, l -> FilterChip(selected = pause == i, onClick = { pause = i }, label = { Text(l) }) }
+    Text(
+        if (!eachOn && !rangeOn && !pauseOn) "كله مقفول: هتسمع المقطع مرة واحدة بس." else "شغّل اللي محتاجه بس.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    ToggleRow("كرر كل آية", "الآية تتعاد كذا مرة قبل اللي بعدها", eachOn) { eachOn = it }
+    if (eachOn) Stepper("عدد مرات الآية", each, 2..50, { each = it })
+    ToggleRow("كرر المقطع كله", "بعد آخر آية يرجع من الأول", rangeOn) { rangeOn = it }
+    if (rangeOn) Stepper("عدد مرات المقطع", range, 0..50, { range = it }, display = { if (it == 0) "∞" else it.ar() })
+    ToggleRow("وقفة للترديد", "سكوت بعد كل آية عشان ترددها ورا القارئ", pauseOn) { pauseOn = it }
+    if (pauseOn) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(1 to "بطول الآية", 2 to "ضعف الآية").forEach { (v, l) -> FilterChip(selected = pause == v, onClick = { pause = v }, label = { Text(l) }) }
     }
     Text("السرعة:", Modifier.padding(top = 6.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -193,15 +213,18 @@ private fun PlayerContent(q: QuranData, fromArg: Int, toArg: Int, listen: Boolea
     Button(
         onClick = {
             val rr = currentRange() ?: return@Button
-            if (!listen) repo.update { it.copy(repeatEach = each, repeatRange = range, pauseMode = pause, speed = speed) }
+            val e = if (eachOn) each else 1
+            val r = if (rangeOn) range else 1
+            val p = if (pauseOn) pause else 0
+            if (!listen) repo.update { it.copy(repeatEach = e, repeatRange = r, pauseMode = p, speed = speed) }
             else repo.update { it.copy(speed = speed) }
-            PlayerBus.start(context, RepeatRequest(rr.first, rr.last, repo.value.reciter, each, range, pause, speed))
+            PlayerBus.start(context, RepeatRequest(rr.first, rr.last, repo.value.reciter, e, r, p, speed))
         },
         enabled = r != null,
         modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).height(52.dp),
     ) {
         Icon(Icons.Default.PlayArrow, null)
-        Text(if (st.running) "ابدأ من جديد" else "ابدأ", style = MaterialTheme.typography.titleMedium)
+        Text(if (st.running) "ابدأ من جديد" else if (eachOn || rangeOn || pauseOn) "ابدأ التكرار" else "ابدأ الاستماع", style = MaterialTheme.typography.titleMedium)
     }
     Text(
         "أول مرة الصوت بيتحمّل من النت، وبعد كدا بيشتغل من غير نت. التكرار بيكمّل والشاشة مقفولة.",

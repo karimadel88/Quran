@@ -222,6 +222,14 @@ fun SettingsScreen() {
                 androidx.compose.material3.Switch(s.followAssignment, { v -> upd { it.copy(followAssignment = v) } })
             }
 
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("حديث كل يوم للحفظ")
+                    Text("من صحيح البخاري بترتيبه، مع الشرح (موسوعة الأحاديث النبوية)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.Switch(s.hadithEnabled, { v -> upd { it.copy(hadithEnabled = v) } })
+            }
+
             SectionTitle("خطة الحفظ")
             DirectionPicker(s) { d -> upd { it.copy(direction = d) } }
             Stepper("صفحات الحفظ الجديد كل يوم", s.newPagesPerDay, 1..5, { v -> upd { it.copy(newPagesPerDay = v) } })

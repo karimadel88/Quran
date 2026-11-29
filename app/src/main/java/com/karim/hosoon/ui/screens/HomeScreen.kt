@@ -167,6 +167,8 @@ private fun HomeContent(q: QuranData) {
                 }
             }
 
+            if (settings.hadithEnabled) item { DailyHadithBlock(snap, t) }
+
             item { DailyReminderBlock(q, t) }
 
             item { WeekStrip(snap.logs, settings.sheikhDays, t) }
@@ -441,6 +443,37 @@ fun QuietChip(label: String, icon: ImageVector, onClick: () -> Unit) {
 fun ActionChip(label: String, icon: ImageVector, onClick: () -> Unit) = QuietChip(label, icon, onClick)
 
 @Composable
+private fun DailyHadithBlock(snap: AppSnapshot, t: Long) {
+    val nav = LocalNav.current
+    val d = com.karim.hosoon.data.HadithRepository.data.collectAsState().value ?: return
+    val (h, doneToday) = todaysHadith(d, snap.hadiths, t)
+    SectionHeading("حديث اليوم", trailing = "${snap.hadiths.size.ar()} من ${d.hadiths.size.ar()}")
+    Surface(
+        onClick = { nav.navigate("hadith?pos=${h?.order ?: -1}") },
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            if (h == null) {
+                Text("ما شاء الله، حفظت كل الأحاديث. راجعها من قايمة الأحاديث.", style = MaterialTheme.typography.bodyLarge)
+                return@Column
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (doneToday) "حفظت حديث النهارده ✓" else "الحديث ${(h.order + 1).ar()} • صحيح البخاري ${h.bukhari.ar()}",
+                    Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                    color = if (doneToday) Turquoise else MaterialTheme.colorScheme.secondary,
+                )
+            }
+            Text(h.title, Modifier.padding(top = 6.dp), style = TextStyle(fontFamily = QuranFont, fontSize = 21.sp, lineHeight = 40.sp), maxLines = 3)
+            Text(if (doneToday) "راجعه بالليل مرة، وبكرة حديث جديد." else "اقرأه مع شرحه، واحفظه بالإخفاء التدريجي.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
 private fun DailyReminderBlock(q: QuranData, t: Long) {
     val r = reminderOfDay(t)
     val (text, source) = reminderText(q, r)
@@ -505,7 +538,7 @@ private fun Celebrations(q: QuranData, s: com.karim.hosoon.data.Settings, snap: 
         return
     }
     if (!s.onboarded) return
-    val stats = computeStats(q, snap.memorized, snap.logs, snap.sessions, snap.mistakes, snap.correctAnswers, t)
+    val stats = computeStats(q, snap.memorized, snap.logs, snap.sessions, snap.mistakes, snap.correctAnswers, t, snap.hadiths.size)
     val fresh = BADGES.filter { it.earned(stats) && it.id !in s.seenBadges }
     if (fresh.isNotEmpty()) {
         BadgeDialog(fresh) { repo.update { it.copy(seenBadges = it.seenBadges + fresh.map { b -> b.id }) } }
