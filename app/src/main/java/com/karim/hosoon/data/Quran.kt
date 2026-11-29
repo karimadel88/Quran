@@ -30,7 +30,49 @@ data class Ayah(
 
 data class Surah(val number: Int, val name: String, val ayahCount: Int, val type: String)
 
-class QuranData(val ayahs: List<Ayah>, val surahs: List<Surah>) {
+/** One word of an ayah as placed on a mushaf line. */
+data class WordRef(val ayah: Ayah, val index: Int) {
+    val text: String get() = ayah.words[index]
+    val endsAyah: Boolean get() = index == ayah.words.lastIndex
+}
+
+/** A line of the 15-line Madani mushaf page. */
+sealed class PageLine {
+    data class Header(val surah: Int) : PageLine()
+    data object Basmala : PageLine()
+    data class Words(val words: List<WordRef>) : PageLine()
+}
+
+class QuranData(val ayahs: List<Ayah>, val surahs: List<Surah>, private val layoutRows: Map<Int, String> = emptyMap()) {
+    private val layoutCache = arrayOfNulls<List<PageLine>>(PAGE_COUNT + 1)
+
+    /** The page's lines as printed in the Madani mushaf (empty if no layout data). */
+    fun pageLines(p: Int): List<PageLine> {
+        layoutCache[p]?.let { return it }
+        val row = layoutRows[p] ?: return emptyList()
+        val lines = row.split(';').map { item ->
+            when {
+                item.startsWith("h") -> PageLine.Header(item.drop(1).toInt())
+                item == "b" -> PageLine.Basmala
+                else -> {
+                    val (from, to) = item.split('-')
+                    val (a0, w0) = from.split(':').map { it.toInt() }
+                    val (a1, w1) = to.split(':').map { it.toInt() }
+                    val words = mutableListOf<WordRef>()
+                    for (a in a0..a1) {
+                        val ay = ayahs[a]
+                        val start = if (a == a0) w0 else 0
+                        val end = if (a == a1) w1 else ay.words.lastIndex
+                        for (w in start..minOf(end, ay.words.lastIndex)) words += WordRef(ay, w)
+                    }
+                    PageLine.Words(words)
+                }
+            }
+        }
+        layoutCache[p] = lines
+        return lines
+    }
+
     private val pageAyahs: Array<List<Ayah>> = Array(PAGE_COUNT + 1) { emptyList() }
     private val surahStart = IntArray(115)
 
@@ -71,7 +113,7 @@ class QuranData(val ayahs: List<Ayah>, val surahs: List<Surah>) {
 }
 
 object QuranRepository {
-    fun parse(surahsTsv: String, quranTsv: String): QuranData {
+    fun parse(surahsTsv: String, quranTsv: String, layoutTsv: String = ""): QuranData {
         val surahs = surahsTsv.lineSequence().filter { it.isNotBlank() }.map {
             val c = it.split('\t')
             Surah(c[0].toInt(), c[1], c[2].toInt(), c[3])
@@ -86,7 +128,11 @@ object QuranRepository {
                 text = c[6], simple = c[7],
             )
         }
-        return QuranData(ayahs, surahs)
+        val layout = layoutTsv.lineSequence().filter { it.isNotBlank() }.associate {
+            val (p, rest) = it.split('\t', limit = 2)
+            p.toInt() to rest
+        }
+        return QuranData(ayahs, surahs, layout)
     }
 
     /** For tests. */
@@ -101,6 +147,7 @@ object QuranRepository {
             parse(
                 context.assets.open("surahs.tsv").bufferedReader(Charsets.UTF_8).readText(),
                 context.assets.open("quran.tsv").bufferedReader(Charsets.UTF_8).readText(),
+                context.assets.open("layout.tsv").bufferedReader(Charsets.UTF_8).readText(),
             )
         }
         _data.value = loaded

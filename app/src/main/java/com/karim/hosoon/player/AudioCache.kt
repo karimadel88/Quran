@@ -9,7 +9,8 @@ import java.net.URL
 
 /** Downloads one-mp3-per-ayah recitations from everyayah.com and keeps them for offline use. */
 object AudioCache {
-    private fun name(surah: Int, ayah: Int) = "%03d%03d.mp3".format(surah, ayah)
+    /** Always ASCII digits: String.format would use Arabic-Indic digits on an Arabic-locale phone (→ 404). */
+    fun name(surah: Int, ayah: Int) = String.format(java.util.Locale.US, "%03d%03d.mp3", surah, ayah)
 
     fun file(context: Context, reciter: String, surah: Int, ayah: Int): File =
         File(context.filesDir, "audio/$reciter/${name(surah, ayah)}")

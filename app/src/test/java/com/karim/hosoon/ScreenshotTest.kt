@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeDown
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -44,13 +45,13 @@ class ScreenshotTest {
 
     private fun seed() = runBlocking {
         if (QuranRepository.data.value == null) {
-            QuranRepository.set(QuranRepository.parse(File("src/main/assets/surahs.tsv").readText(), File("src/main/assets/quran.tsv").readText()))
+            QuranRepository.set(QuranRepository.parse(File("src/main/assets/surahs.tsv").readText(), File("src/main/assets/quran.tsv").readText(), File("src/main/assets/layout.tsv").readText()))
         }
         val app = HosoonApp.instance
         val t = today()
         app.settings.update {
             it.copy(
-                onboarded = true, sheikhName = "أحمد", userName = "يوسف",
+                onboarded = true, sheikhName = "أحمد", userName = "يوسف", lastPage = 3,
                 sheikhDays = setOf(com.karim.hosoon.plan.dayOfWeek(t), com.karim.hosoon.plan.dayOfWeek(t + 3)),
                 seenBadges = com.karim.hosoon.motivation.BADGES.map { b -> b.id }.toSet(),
             )
@@ -138,6 +139,7 @@ class ScreenshotTest {
         waitText("٥. الحفظ الجديد")
         rule.onNodeWithText("المصحف").performClick()
         waitText("الحزب")
+        shot("04b_mushaf_p3")
         rule.onNodeWithContentDescription("تسجيل").performClick()
         waitText("سجّل تسميعك")
         shot("13_record")

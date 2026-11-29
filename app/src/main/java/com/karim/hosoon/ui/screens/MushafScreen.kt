@@ -107,15 +107,13 @@ private fun Mushaf(q: QuranData, pageArg: Int) {
     ) { pad ->
         HorizontalPager(pager, Modifier.fillMaxSize().padding(pad), beyondViewportPageCount = 1) { idx ->
             val p = idx + 1
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp)) {
-                PageContent(
-                    q, p, s.fontSize,
-                    words = mistakeWords(snap.mistakes.filter { it.page == p }),
-                    highlight = setOfNotNull(selected?.index),
-                    onTapAyah = { selected = it },
-                )
-                Text(p.ar(), Modifier.fillMaxWidth().padding(16.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            PageContent(
+                q, p, s.fontSize,
+                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
+                words = mistakeWords(snap.mistakes.filter { it.page == p }),
+                highlight = setOfNotNull(selected?.index),
+                onTapAyah = { selected = it },
+            )
         }
     }
 

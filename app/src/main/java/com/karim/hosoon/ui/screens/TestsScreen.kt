@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -368,13 +369,9 @@ fun HideTestScreen(pageArg: Int) {
                     }
                 }
                 Text("دوس على أي آية عشان تكشفها", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
-                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(14.dp)) {
-                    item {
-                        PageContent(q, page, s.fontSize, words = render, onTapAyah = { a ->
-                            if (a.index in revealed) revealed.remove(a.index) else revealed.add(a.index)
-                        })
-                    }
-                }
+                PageContent(q, page, s.fontSize, Modifier.weight(1f).fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp), words = render, onTapAyah = { a ->
+                    if (a.index in revealed) revealed.remove(a.index) else revealed.add(a.index)
+                })
                 Card(Modifier.fillMaxWidth().padding(12.dp)) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (saved) "اتسجّل ✓" else "سمّعتها إزاي؟", Modifier.weight(1f), fontWeight = FontWeight.Bold)

@@ -1,6 +1,7 @@
 package com.karim.hosoon.ui
 
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -104,7 +105,7 @@ fun AppRoot(open: String?) {
             val bottom = androidx.compose.foundation.layout.PaddingValues(bottom = pad.calculateBottomPadding())
             NavHost(
                 nav, startDestination = start,
-                modifier = Modifier.padding(bottom).consumeWindowInsets(bottom),
+                modifier = Modifier.padding(bottom).consumeWindowInsets(bottom).imePadding(),
             ) {
                 composable("setup") { SetupScreen() }
                 composable("home") { HomeScreen() }

@@ -15,7 +15,7 @@ import java.io.File
 class PlannerTest {
     private val q: QuranData = QuranRepository.parse(
         File("src/main/assets/surahs.tsv").readText(),
-        File("src/main/assets/quran.tsv").readText(),
+        File("src/main/assets/quran.tsv").readText(), File("src/main/assets/layout.tsv").readText(),
     )
 
     @Test fun quranDataIsComplete() {
@@ -115,6 +115,33 @@ class PlannerTest {
         val done = Planner.plan(q, s, memo, sat + 2, emptyList(), emptyList(), com.karim.hosoon.plan.Halaqa.info(s, listOf(session), sat + 2))
         assertTrue(done.assignmentDone)
         assertTrue(done.newPages.isEmpty())
+    }
+
+    @Test fun audioFileNameIgnoresArabicLocale() {
+        val old = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale("ar", "EG"))
+            assertEquals("002255.mp3", com.karim.hosoon.player.AudioCache.name(2, 255))
+        } finally {
+            java.util.Locale.setDefault(old)
+        }
+    }
+
+    @Test fun mushafLayoutCoversEveryWordOnce() {
+        val seen = HashSet<Pair<Int, Int>>()
+        var total = 0
+        for (p in 1..604) {
+            val lines = q.pageLines(p)
+            if (p > 2) assertEquals("page $p", 15, lines.size)
+            for (l in lines) if (l is com.karim.hosoon.data.PageLine.Words) for (w in l.words) {
+                assertEquals(p, w.ayah.page)
+                assertTrue(seen.add(w.ayah.index to w.index)); total++
+            }
+        }
+        assertEquals(q.ayahs.sumOf { it.words.size }, total)
+        // Surah headers: 114, the ones starting a page sit at the bottom of the previous page.
+        val headers = (1..604).flatMap { q.pageLines(it) }.count { it is com.karim.hosoon.data.PageLine.Header }
+        assertEquals(114, headers)
     }
 
     @Test fun pagesTextCompressesRanges() {
