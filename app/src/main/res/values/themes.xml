@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Hosoon" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#0F4C3A</item>
+        <item name="android:windowBackground">#FBF8F1</item>
+    </style>
+</resources>
