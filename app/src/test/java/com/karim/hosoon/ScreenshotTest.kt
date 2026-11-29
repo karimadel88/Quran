@@ -4,11 +4,14 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeDown
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.karim.hosoon.data.Actions
 import com.karim.hosoon.data.Mistake
@@ -44,10 +47,18 @@ class ScreenshotTest {
             QuranRepository.set(QuranRepository.parse(File("src/main/assets/surahs.tsv").readText(), File("src/main/assets/quran.tsv").readText()))
         }
         val app = HosoonApp.instance
-        app.settings.update { it.copy(onboarded = true, sheikhName = "أحمد") }
+        val t = today()
+        app.settings.update {
+            it.copy(
+                onboarded = true, sheikhName = "أحمد", userName = "يوسف",
+                sheikhDays = setOf(com.karim.hosoon.plan.dayOfWeek(t), com.karim.hosoon.plan.dayOfWeek(t + 3)),
+                seenBadges = com.karim.hosoon.motivation.BADGES.map { b -> b.id }.toSet(),
+            )
+        }
+        for (i in 1..6) app.db.dayLog().upsert(com.karim.hosoon.data.DayLog(t - i, reading = true, nearReview = true, newMemo = i % 2 == 0, farReview = i % 3 == 0, prepNightly = i < 4))
         val juz30 = QuranRepository.data.value!!.pagesOfJuz(30)
         Actions.setMemorized(juz30, true, day = 0L)
-        app.db.sessions().upsert(SheikhSession(day = today() - 2, sheikh = "أحمد", newFrom = 590, newTo = 591, reviewFrom = 582, reviewTo = 589,
+        app.db.sessions().upsert(SheikhSession(day = today() - 4, sheikh = "أحمد", newFrom = 590, newTo = 591, reviewFrom = 582, reviewTo = 589,
             grade = 1, mistakes = 2, hints = 3, notes = "ركّز على المدود", nextNewFrom = 592, nextNewTo = 593, nextReviewFrom = 582, nextReviewTo = 591, nextDay = today() + 5))
         app.db.mistakes().insert(Mistake(surah = 78, ayah = 3, page = 582, wordIndex = 1, type = 1, note = "", createdAt = 0))
         Actions.updateDay { it.copy(nearReview = true) }
@@ -62,10 +73,14 @@ class ScreenshotTest {
     @Test fun walkThroughScreens() {
         seed()
         launch()
-        waitText("الحصن ٥: الحفظ الجديد")
+        waitText("٥. الحفظ الجديد")
+        rule.mainClock.advanceTimeBy(2000)
         shot("02_home")
-        repeat(3) { rule.onRoot().performTouchInput { swipeUp() } }
+        rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToIndex(2)
         shot("03_home_scrolled")
+        rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToIndex(4)
+        shot("03b_home_bottom")
+        rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToIndex(0)
 
         rule.onNodeWithText("المصحف").performClick()
         waitText("الحزب")
@@ -97,14 +112,37 @@ class ScreenshotTest {
         shot("12_mistakes")
     }
 
+    @Test fun motivation() {
+        seed()
+        runBlocking {
+            HosoonApp.instance.settings.update { it.copy(seenBadges = emptySet()) }
+        }
+        launch()
+        waitText("جديد")
+        shot("14_new_badges")
+        rule.onNodeWithText("كمّل").performClick()
+        runBlocking { Actions.updateDay { it.copy(reading = true, prepNightly = true, nearReview = true, farReview = true, newMemo = true) } }
+        waitText("الحمد لله")
+        shot("15_celebration")
+        rule.onNodeWithText("الحمد لله").performClick()
+        rule.mainClock.advanceTimeBy(2000)
+        shot("16_home_full")
+        rule.onNodeWithContentDescription("إنجازاتي").performClick()
+        waitText("الأوسمة")
+        shot("17_achievements")
+    }
+
     @Test fun otherScreens() {
         seed()
         launch()
-        waitText("الحصن ٥: الحفظ الجديد")
-        rule.onNodeWithText("سجّل").performClick()
+        waitText("٥. الحفظ الجديد")
+        rule.onNodeWithText("المصحف").performClick()
+        waitText("الحزب")
+        rule.onNodeWithContentDescription("تسجيل").performClick()
+        waitText("سجّل تسميعك")
         shot("13_record")
         back()
         rule.onNodeWithText("الحصون").performClick()
-        rule.onNodeWithText("الحصن ٥: الحفظ الجديد").assertExists()
+        waitText("ورد النهارده")
     }
 }

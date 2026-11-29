@@ -99,6 +99,24 @@ class PlannerTest {
         assertEquals(listOf(5), Planner.plan(q, s, emptyList(), 8, emptyList(), emptyList()).readingHizbs)
     }
 
+    @Test fun sheikhAssignmentIsSpreadUntilNextSession() {
+        // Find a Saturday so the weekday maths is deterministic.
+        var sat = 20000L
+        while (com.karim.hosoon.plan.dayOfWeek(sat) != 6) sat++
+        val s = Settings(direction = 1, sheikhDays = setOf(6, 2)) // السبت والتلات
+        val session = com.karim.hosoon.data.SheikhSession(id = 1, day = sat, sheikh = "", nextNewFrom = 582, nextNewTo = 585)
+        val h = com.karim.hosoon.plan.Halaqa.info(s, listOf(session), sat + 1) // الأحد، الحلقة الجاية التلات
+        assertEquals(sat + 3, h.nextDay)
+        assertEquals(listOf(582, 583, 584, 585), h.assignmentNew)
+        val p = Planner.plan(q, s, emptyList(), sat + 1, emptyList(), emptyList(), h)
+        assertTrue(p.fromAssignment)
+        assertEquals(listOf(582, 583), p.newPages) // 4 pages over 2 days
+        val memo = listOf(582, 583, 584, 585).map { MemorizedPage(it, 0, sat) }
+        val done = Planner.plan(q, s, memo, sat + 2, emptyList(), emptyList(), com.karim.hosoon.plan.Halaqa.info(s, listOf(session), sat + 2))
+        assertTrue(done.assignmentDone)
+        assertTrue(done.newPages.isEmpty())
+    }
+
     @Test fun pagesTextCompressesRanges() {
         assertEquals("ص ١–٣، ٥", pagesText(listOf(3, 1, 2, 5)))
     }

@@ -2,10 +2,10 @@
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
     <!-- castle with five towers -->
-    <path android:fillColor="#E8C872"
+    <path android:fillColor="#E2A534"
         android:pathData="M30,74 L30,48 L34,48 L34,44 L38,44 L38,48 L42,48 L42,40 L46,40 L46,36 L50,36 L50,40 L50,40 L54,30 L58,40 L58,36 L62,36 L62,40 L66,40 L66,48 L70,48 L70,44 L74,44 L74,48 L78,48 L78,74 Z" />
-    <path android:fillColor="#0F4C3A"
+    <path android:fillColor="#13233A"
         android:pathData="M49,74 L49,62 A5,5 0 0 1 59,62 L59,74 Z" />
-    <path android:fillColor="#0F4C3A"
+    <path android:fillColor="#13233A"
         android:pathData="M36,56 h4 v6 h-4 Z M68,56 h4 v6 h-4 Z" />
 </vector>

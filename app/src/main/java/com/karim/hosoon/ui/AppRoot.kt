@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -76,7 +77,7 @@ fun AppRoot(open: String?) {
         Scaffold(
             bottomBar = {
                 if (route in TABS.map { it.route }) {
-                    NavigationBar {
+                    NavigationBar(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLowest, tonalElevation = 0.dp) {
                         TABS.forEach { t ->
                             NavigationBarItem(
                                 selected = route == t.route,
@@ -89,6 +90,11 @@ fun AppRoot(open: String?) {
                                 },
                                 icon = { Icon(t.icon, t.label) },
                                 label = { Text(t.label) },
+                                colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                                    selectedIconColor = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer,
+                                    selectedTextColor = androidx.compose.material3.MaterialTheme.colorScheme.secondary,
+                                    indicatorColor = androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer,
+                                ),
                             )
                         }
                     }
@@ -136,6 +142,7 @@ fun AppRoot(open: String?) {
                 composable("mistakes") { MistakesScreen() }
                 composable("memorized") { MemorizedScreen() }
                 composable("settings") { SettingsScreen() }
+                composable("achievements") { com.karim.hosoon.ui.screens.AchievementsScreen() }
             }
         }
     }

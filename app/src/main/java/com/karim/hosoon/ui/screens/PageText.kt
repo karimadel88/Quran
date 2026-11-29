@@ -1,5 +1,6 @@
 package com.karim.hosoon.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,8 @@ import com.karim.hosoon.data.ar
 import com.karim.hosoon.ui.Danger
 import com.karim.hosoon.ui.Gold
 import com.karim.hosoon.ui.QuranFont
+
+private val AyahGold = androidx.compose.ui.graphics.Color(0xFFB07A12)
 
 const val BASMALA = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ"
 
@@ -91,7 +94,8 @@ fun PageContent(
 fun SurahHeader(name: String) {
     Box(
         Modifier.fillMaxWidth().padding(vertical = 8.dp)
-            .border(1.5.dp, Gold, RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(10.dp))
+            .border(1.dp, Gold, RoundedCornerShape(10.dp))
             .padding(vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -118,7 +122,7 @@ fun AyahParagraph(
                     if (style != null) withStyle(style) { append(t) } else append(t)
                     append(' ')
                 }
-                withStyle(SpanStyle(color = Gold)) { append("﴿${a.ayah.ar()}﴾") }
+                withStyle(SpanStyle(color = AyahGold)) { append("﴿${a.ayah.ar()}﴾") }
             }
             append(' ')
             addStringAnnotation("a", a.index.toString(), start, length)

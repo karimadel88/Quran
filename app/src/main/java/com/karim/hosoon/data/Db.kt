@@ -151,6 +151,9 @@ interface TestDao {
     @Insert
     suspend fun insertAll(r: List<TestResult>)
 
+    @Query("SELECT COUNT(*) FROM test_results WHERE correct = 1")
+    fun observeCorrectCount(): Flow<Int>
+
     @Query("SELECT * FROM test_results WHERE at >= :since ORDER BY at DESC")
     fun observeSince(since: Long): Flow<List<TestResult>>
 }

@@ -27,6 +27,16 @@ data class Settings(
     val speed: Float = 1f,
     val fontSize: Int = 24,
     val lastPage: Int = 1,
+    val userName: String = "",
+    /** ISO days of week (1 = Monday … 7 = Sunday) the user recites to the sheikh. */
+    val sheikhDays: Set<Int> = emptySet(),
+    /** Split the sheikh's new-memorization assignment over the days before the next session. */
+    val followAssignment: Boolean = true,
+    /** "Don't break the streak" reminder time (minutes), or -1. */
+    val streakReminder: Int = 20 * 60 + 30,
+    val halaqaReminder: Boolean = true,
+    val seenBadges: Set<String> = emptySet(),
+    val celebratedDay: Long = -1,
 )
 
 class SettingsRepo(context: Context) {
@@ -56,6 +66,13 @@ class SettingsRepo(context: Context) {
             speed = prefs.getFloat("speed", d.speed),
             fontSize = prefs.getInt("fontSize", d.fontSize),
             lastPage = prefs.getInt("lastPage", d.lastPage),
+            userName = prefs.getString("userName", d.userName)!!,
+            sheikhDays = prefs.getString("sheikhDays", "")!!.split(',').mapNotNull { it.toIntOrNull() }.toSet(),
+            followAssignment = prefs.getBoolean("followAssignment", d.followAssignment),
+            streakReminder = prefs.getInt("streakReminder", d.streakReminder),
+            halaqaReminder = prefs.getBoolean("halaqaReminder", d.halaqaReminder),
+            seenBadges = prefs.getString("seenBadges", "")!!.split(',').filter { it.isNotBlank() }.toSet(),
+            celebratedDay = prefs.getLong("celebratedDay", d.celebratedDay),
         )
     }
 
@@ -80,6 +97,13 @@ class SettingsRepo(context: Context) {
             .putFloat("speed", s.speed)
             .putInt("fontSize", s.fontSize)
             .putInt("lastPage", s.lastPage)
+            .putString("userName", s.userName)
+            .putString("sheikhDays", s.sheikhDays.sorted().joinToString(","))
+            .putBoolean("followAssignment", s.followAssignment)
+            .putInt("streakReminder", s.streakReminder)
+            .putBoolean("halaqaReminder", s.halaqaReminder)
+            .putString("seenBadges", s.seenBadges.joinToString(","))
+            .putLong("celebratedDay", s.celebratedDay)
             .apply()
         _flow.value = s
     }

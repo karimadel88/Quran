@@ -118,8 +118,8 @@ fun SurahPickerDialog(q: QuranData, onDismiss: () -> Unit, onPick: (Int) -> Unit
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.padding(top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+    Text(text, modifier.padding(top = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.primary)
 }
 
 @Composable
@@ -154,8 +154,8 @@ fun ScreenScaffold(
             androidx.compose.material3.TopAppBar(
                 title = {
                     Column {
-                        Text(title, fontWeight = FontWeight.Bold)
-                        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall)
+                        Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                 },
                 navigationIcon = {
@@ -165,10 +165,11 @@ fun ScreenScaffold(
                 },
                 actions = actions,
                 colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    titleContentColor = MaterialTheme.colorScheme.primary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.primary,
+                    actionIconContentColor = MaterialTheme.colorScheme.secondary,
                 ),
             )
         },

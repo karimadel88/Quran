@@ -81,6 +81,10 @@ fun SetupScreen() {
                 "٤. مراجعة البعيد: باقي المحفوظ على مدار الأسبوع",
                 "٥. الحفظ الجديد: صفحة كل يوم مع التكرار",
             ).forEach { Text(it, Modifier.padding(vertical = 2.dp)) }
+            OutlinedTextField(
+                s.userName, { v -> repo.update { it.copy(userName = v) } },
+                label = { Text("اسمك (عشان نناديك بيه)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            )
             SectionTitle("هتبدأ الحفظ منين؟")
             DirectionPicker(s) { d -> repo.update { it.copy(direction = d) } }
             SectionTitle("الورد اليومي")
@@ -89,6 +93,9 @@ fun SetupScreen() {
                 s.sheikhName, { v -> repo.update { it.copy(sheikhName = v) } },
                 label = { Text("اسم الشيخ / المحفّظ (اختياري)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             )
+            SectionTitle("بتسمّع للشيخ إمتى؟")
+            Text("اختار أيام الحلقة. التطبيق هيفكّرك بيها ويقسّم واجب الشيخ على الأيام اللي قبلها.", style = MaterialTheme.typography.bodyMedium)
+            SheikhDaysPicker(s.sheikhDays) { d -> repo.update { it.copy(sheikhDays = d) } }
             SectionTitle("حافظ حاجة قبل كدا؟")
             Text("علّم الأجزاء أو الصفحات اللي حافظها عشان تدخل في المراجعة.", style = MaterialTheme.typography.bodyMedium)
             OutlinedButton(onClick = { nav.navigate("memorized") }, modifier = Modifier.padding(top = 8.dp)) { Text("حدد المحفوظ") }
@@ -100,6 +107,16 @@ fun SetupScreen() {
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) { Text("يلا نبدأ بإذن الله", style = MaterialTheme.typography.titleMedium) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SheikhDaysPicker(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
+    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        com.karim.hosoon.plan.WEEK_DAYS.forEach { (iso, name) ->
+            FilterChip(selected = iso in days, onClick = { onChange(if (iso in days) days - iso else days + iso) }, label = { Text(name) })
         }
     }
 }
@@ -186,6 +203,25 @@ fun SettingsScreen() {
     }
     ScreenScaffold(title = "الإعدادات", back = true) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
+            OutlinedTextField(
+                s.userName, { v -> upd { it.copy(userName = v) } },
+                label = { Text("اسمك") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+            SectionTitle("الحلقة مع الشيخ")
+            OutlinedTextField(
+                s.sheikhName, { v -> upd { it.copy(sheikhName = v) } },
+                label = { Text("اسم الشيخ") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            )
+            Text("أيام الحلقة:", Modifier.padding(top = 8.dp))
+            SheikhDaysPicker(s.sheikhDays) { d -> upd { it.copy(sheikhDays = d) } }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("الحفظ الجديد يمشي على واجب الشيخ")
+                    Text("بيقسّم صفحات الواجب على الأيام اللي قبل الحلقة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.Switch(s.followAssignment, { v -> upd { it.copy(followAssignment = v) } })
+            }
+
             SectionTitle("خطة الحفظ")
             DirectionPicker(s) { d -> upd { it.copy(direction = d) } }
             Stepper("صفحات الحفظ الجديد كل يوم", s.newPagesPerDay, 1..5, { v -> upd { it.copy(newPagesPerDay = v) } })
@@ -213,15 +249,21 @@ fun SettingsScreen() {
                 TextButton(onClick = { upd { it.copy(nightReminder = -1) } }) { Text("اقفل") }
             }
 
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("متكسرش السلسلة (لو لسه مبدأتش)", Modifier.weight(1f))
+                TextButton(onClick = { pickTime(s.streakReminder) { v -> upd { it.copy(streakReminder = v) } } }) { Text(minutesText(s.streakReminder)) }
+                TextButton(onClick = { upd { it.copy(streakReminder = -1) } }) { Text("اقفل") }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("تذكير الحلقة (ليلتها والصبح)", Modifier.weight(1f))
+                androidx.compose.material3.Switch(s.halaqaReminder, { v -> upd { it.copy(halaqaReminder = v) } })
+            }
+
             SectionTitle("عام")
             Stepper("حجم خط المصحف", s.fontSize, 16..40, { v -> upd { it.copy(fontSize = v) } })
-            OutlinedTextField(
-                s.sheikhName, { v -> upd { it.copy(sheikhName = v) } },
-                label = { Text("اسم الشيخ الافتراضي") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            )
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
             Text(
-                "نص المصحف: الرسم العثماني من مشروع تنزيل، وتقسيم صفحات مصحف المدينة. الخط: أميري قرآن. الصوت: everyayah.com.",
+                "نص المصحف: الرسم العثماني من مشروع تنزيل، وتقسيم صفحات مصحف المدينة. الخطوط: أميري قرآن، ريم كوفي، IBM Plex Sans Arabic. الصوت: everyayah.com.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(24.dp))

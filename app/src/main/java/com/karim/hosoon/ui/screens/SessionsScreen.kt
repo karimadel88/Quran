@@ -32,7 +32,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -84,10 +86,37 @@ fun SessionsScreen() {
         WithQuran { q ->
             val snap = rememberAppSnapshot()
             val sessions = snap.sessions
+            val settings = HosoonApp.instance.settings.flow.collectAsState().value
+            val info = com.karim.hosoon.plan.Halaqa.info(settings, sessions, today())
             LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding() + 12.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                item {
+                    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp)) {
+                            if (settings.sheikhDays.isEmpty()) {
+                                Text("حدد أيام الحلقة", style = MaterialTheme.typography.titleLarge)
+                                Text("عشان التطبيق يفكّرك بيها ويقسّم الواجب على الأيام اللي قبلها.", style = MaterialTheme.typography.bodyMedium)
+                                TextButton(onClick = { nav.navigate("settings") }) { Text("افتح الإعدادات") }
+                            } else {
+                                Text(
+                                    when {
+                                        info.isToday && !info.loggedToday -> "النهارده يوم الحلقة"
+                                        info.nextDay != null -> "الحلقة الجاية: ${dayText(info.nextDay)}"
+                                        else -> "الحلقات"
+                                    },
+                                    style = MaterialTheme.typography.titleLarge,
+                                )
+                                Text("أيامك: " + com.karim.hosoon.plan.WEEK_DAYS.filter { it.first in settings.sheikhDays }.joinToString("، ") { it.second } +
+                                    (if (settings.sheikhName.isNotBlank()) " مع الشيخ ${settings.sheikhName}" else ""),
+                                    style = MaterialTheme.typography.bodyMedium)
+                                rangeText(q, info.assignmentNew.firstOrNull(), info.assignmentNew.lastOrNull())?.let { Text("هتسمّع: $it", style = MaterialTheme.typography.bodyMedium) }
+                                rangeText(q, info.assignmentReview.firstOrNull(), info.assignmentReview.lastOrNull())?.let { Text("هتراجع: $it", style = MaterialTheme.typography.bodyMedium) }
+                            }
+                        }
+                    }
+                }
                 if (sessions.isEmpty()) {
                     item { EmptyState("لسه مفيش حلقات.\nبعد كل حلقة سجّل سمّعت إيه، وتقدير الشيخ، والأخطاء، والواجب الجاي.") }
                 } else {
@@ -95,7 +124,7 @@ fun SessionsScreen() {
                         val attended = sessions.filter { it.attended }
                         val month = LocalDate.now().withDayOfMonth(1).toEpochDay()
                         val avg = attended.map { it.grade }.average().takeIf { !it.isNaN() }
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                        Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = MaterialTheme.shapes.large) {
                             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                                 Stat(attended.size.ar(), "حلقة")
                                 Stat(attended.count { it.day >= month }.ar(), "الشهر ده")
@@ -114,14 +143,14 @@ fun SessionsScreen() {
 @Composable
 private fun Stat(value: String, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
         Text(label, style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable
 private fun SessionCard(q: QuranData, s: SheikhSession, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -165,7 +194,9 @@ fun SessionEditScreen(id: Long) {
         s = if (id != 0L) db.sessions().get(id) else {
             // Prefill from the previous session's assignment.
             val prev = db.sessions().observeAll().first().firstOrNull()
+            val st = HosoonApp.instance.settings.value
             SheikhSession(
+                nextDay = com.karim.hosoon.plan.Halaqa.nextDay(st, today(), includeFrom = false),
                 day = today(),
                 sheikh = prev?.sheikh?.takeIf { it.isNotBlank() } ?: HosoonApp.instance.settings.value.sheikhName,
                 newFrom = prev?.nextNewFrom, newTo = prev?.nextNewTo,

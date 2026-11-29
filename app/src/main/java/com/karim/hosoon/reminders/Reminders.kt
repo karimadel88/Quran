@@ -15,7 +15,17 @@ import androidx.core.content.ContextCompat
 import com.karim.hosoon.HosoonApp
 import com.karim.hosoon.MainActivity
 import com.karim.hosoon.R
+import com.karim.hosoon.data.QuranRepository
 import com.karim.hosoon.data.Settings
+import com.karim.hosoon.data.ar
+import com.karim.hosoon.data.pagesText
+import com.karim.hosoon.plan.Halaqa
+import com.karim.hosoon.plan.Planner
+import com.karim.hosoon.today
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.util.Calendar
 
 object Reminders {
@@ -23,16 +33,18 @@ object Reminders {
     const val CHANNEL_REMINDERS = "reminders"
     const val KIND_MORNING = 1
     const val KIND_NIGHT = 2
+    const val KIND_STREAK = 3
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL_PLAYER, "مشغل التكرار", NotificationManager.IMPORTANCE_LOW))
-        nm.createNotificationChannel(NotificationChannel(CHANNEL_REMINDERS, "تذكيرات الورد", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_REMINDERS, "تذكيرات الورد والحلقة", NotificationManager.IMPORTANCE_DEFAULT))
     }
 
     fun schedule(context: Context, s: Settings) {
         set(context, KIND_MORNING, s.morningReminder)
         set(context, KIND_NIGHT, s.nightReminder)
+        set(context, KIND_STREAK, s.streakReminder)
     }
 
     private fun set(context: Context, kind: Int, minutes: Int) {
@@ -52,20 +64,64 @@ object Reminders {
         am.setInexactRepeating(AlarmManager.RTC_WAKEUP, cal.timeInMillis, AlarmManager.INTERVAL_DAY, pi)
     }
 
-    fun notify(context: Context, kind: Int) {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
-            android.os.Build.VERSION.SDK_INT >= 33
-        ) return
-        val (title, text) = when (kind) {
-            KIND_NIGHT -> "التحضير الليلي 🌙" to "اسمع ورد بكرة قبل ما تنام واقرأه ربع ساعة من المصحف."
-            else -> "ورد النهارده جاهز ☀️" to "الحفظ الجديد ومراجعة القريب والبعيد مستنيينك."
+    /** Builds the message for a reminder from today's real plan; null means "don't notify". */
+    suspend fun message(context: Context, kind: Int): Pair<String, String>? {
+        val app = context.applicationContext as HosoonApp
+        val s = app.settings.value
+        if (!s.onboarded) return null
+        QuranRepository.load(context)
+        val q = QuranRepository.data.value ?: return null
+        val db = app.db
+        val t = today()
+        val memorized = db.memorized().observeAll().first()
+        val sessions = db.sessions().observeAll().first()
+        val logs = db.dayLog().observeSince(t - 400).first()
+        val log = logs.firstOrNull { it.day == t }
+        val h = Halaqa.info(s, sessions, t)
+        val plan = Planner.plan(q, s, memorized, t, emptyList(), emptyList(), h)
+        val streak = Planner.streak(logs, t)
+        val name = if (s.userName.isNotBlank()) " يا ${s.userName}" else ""
+        val assignment = buildList {
+            if (h.assignmentNew.isNotEmpty()) add("تسميع ${pagesText(h.assignmentNew)}")
+            if (h.assignmentReview.isNotEmpty()) add("مراجعة ${pagesText(h.assignmentReview)}")
+        }.joinToString(" • ")
+        return when (kind) {
+            KIND_MORNING -> when {
+                s.halaqaReminder && h.isToday && !h.loggedToday ->
+                    "النهارده يوم الحلقة$name" to (if (assignment.isNotBlank()) "راجع الواجب قبلها: $assignment" else "راجع اللي هتسمّعه، وسجّل الحلقة بعدها في التطبيق.")
+                else -> {
+                    val newPart = plan.newPages.firstOrNull()?.let { "الجديد: ${pagesText(plan.newPages)} (${q.pageSurahNames(it)})" } ?: "ركّز النهارده على المراجعة"
+                    "صباح الخير$name، القلعة مستنياك" to "$newPart • القريب: ${pagesText(plan.near)}"
+                }
+            }
+            KIND_NIGHT -> when {
+                s.halaqaReminder && h.isTomorrow && !(h.isToday && !h.loggedToday) ->
+                    "بكرة الحلقة" to (if (assignment.isNotBlank()) "سمّع لنفسك الواجب مرة قبل ما تنام: $assignment" else "سمّع لنفسك اللي هتقوله للشيخ مرة قبل ما تنام.")
+                log?.prepNightly == true -> null
+                else -> plan.prepNightly.firstOrNull()?.let { p ->
+                    "التحضير الليلي" to "اسمع ${pagesText(plan.prepNightly)} (${q.pageSurahNames(p)}) قبل النوم واقرأها ربع ساعة. بكرة هتتحفظ أسرع."
+                }
+            }
+            KIND_STREAK -> when {
+                log?.active == true -> null
+                streak > 0 -> "متكسرش السلسلة 🔥 ${streak.ar()} يوم" to "لسه فاضل وقت. مراجعة القريب لوحدها تحافظ على السلسلة."
+                else -> "حصن واحد بس النهارده" to "ربع ساعة مع القرآن تبدأ بيها سلسلة جديدة."
+            }
+            else -> null
         }
+    }
+
+    fun post(context: Context, kind: Int, title: String, text: String) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
         val open = PendingIntent.getActivity(
             context, 10 + kind, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val n = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_notification)
+            .setColor(0xFF1F3D63.toInt())
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -78,7 +134,15 @@ object Reminders {
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        Reminders.notify(context, intent.getIntExtra("kind", Reminders.KIND_MORNING))
+        val kind = intent.getIntExtra("kind", Reminders.KIND_MORNING)
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                Reminders.message(context, kind)?.let { (title, text) -> Reminders.post(context, kind, title, text) }
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }
 
