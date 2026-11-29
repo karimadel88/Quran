@@ -105,6 +105,7 @@ fun HadithScreen(posArg: Int) {
         val memo = snap.hadiths.firstOrNull { it.id == h.id }
         var level by remember(h.id) { mutableIntStateOf(0) }
         var tab by remember(h.id) { mutableIntStateOf(0) }
+        var showIsnad by rememberSaveable { mutableStateOf(false) }
 
         ScreenScaffold(
             title = "حديث للحفظ",
@@ -125,8 +126,16 @@ fun HadithScreen(posArg: Int) {
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable { level = 0 },
                 ) {
                     Column(Modifier.padding(16.dp)) {
-                        Text(hiddenText(h, level), style = TextStyle(fontFamily = QuranFont, fontSize = 22.sp, lineHeight = 44.sp), color = MaterialTheme.colorScheme.onSurface)
-                        Text("${h.grade} • ${h.takhrij}", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                        Text("نص صحيح البخاري، حديث رقم ${h.bukhari.ar()}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                        if (showIsnad && h.isnad.isNotEmpty()) Text(
+                            h.isnad, Modifier.padding(top = 6.dp),
+                            style = TextStyle(fontFamily = QuranFont, fontSize = 17.sp, lineHeight = 32.sp), color = MaterialTheme.colorScheme.outline,
+                        )
+                        Text(hiddenText(h, level), Modifier.padding(top = 6.dp), style = TextStyle(fontFamily = QuranFont, fontSize = 22.sp, lineHeight = 44.sp), color = MaterialTheme.colorScheme.onSurface)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(h.grade, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                            if (h.isnad.isNotEmpty()) TextButton(onClick = { showIsnad = !showIsnad }) { Text(if (showIsnad) "اخفي السند" else "اعرض السند كامل") }
+                        }
                     }
                 }
                 Text("احفظه بالإخفاء التدريجي:", Modifier.padding(top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -150,7 +159,12 @@ fun HadithScreen(posArg: Int) {
                     add("الشرح" to h.explanation)
                     if (h.meanings.hasContent()) add("معاني الكلمات" to h.meanings)
                     if (h.benefits.hasContent()) add("الفوائد" to h.benefits)
-                    add("التخريج" to h.reference)
+                    add("التخريج" to buildString {
+                        append("رقمه في صحيح البخاري: ${h.bukhari.ar()}")
+                        if (h.numberVerifiedBy == "search") append("\nالموسوعة كاتبة رقم ${h.citedNums.joinToString("، ") { it.ar() }}، ولما طابقنا النص لقيناه في البخاري برقم ${h.bukhari.ar()}.")
+                        else append("، واتأكدنا إن نص البخاري بالرقم ده هو نفس الحديث.")
+                        append("\n\n${h.takhrij}\n\nمراجع الموسوعة:\n${h.reference}")
+                    })
                 }
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     sections.forEachIndexed { i, (name, _) ->
@@ -166,13 +180,17 @@ fun HadithScreen(posArg: Int) {
                                 Text(line.trim(), style = MaterialTheme.typography.bodyLarge)
                             }
                         }
+                    } else if (name == "الشرح") {
+                        Text("الشرح من «موسوعة الأحاديث النبوية» على لفظها:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(h.encText, Modifier.padding(vertical = 6.dp), style = TextStyle(fontFamily = QuranFont, fontSize = 17.sp, lineHeight = 32.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(body.trim(), style = MaterialTheme.typography.bodyLarge)
                     } else {
                         Text(body.trim(), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
                 HorizontalDivider()
                 Text(
-                    "المصدر: ${d.source}، الإصدار ${d.version}. النص والشرح منقولين من غير تعديل.",
+                    "نص الحديث: ${d.textSource}.\nالشرح ومعاني الكلمات والفوائد: ${d.source}، الإصدار ${d.version}، منقولين من غير تعديل.",
                     Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(h.link))) } }) { Text("افتح الحديث في الموسوعة") }
@@ -186,7 +204,7 @@ private fun hiddenText(h: Hadith, level: Int) = buildAnnotatedString {
     val faded = SpanStyle(color = androidx.compose.ui.graphics.Color(0xFF9AA39E))
     h.words.forEachIndexed { i, w ->
         when {
-            level == 0 -> append(w)
+            level == 0 || w.none { Character.isLetter(it) } -> append(w)
             level == 1 && i % 2 == 0 -> append(w)
             level == 2 -> withStyle(faded) { append(firstLetter(w) + "ـــ") }
             else -> withStyle(faded) { append("ـــــ") }

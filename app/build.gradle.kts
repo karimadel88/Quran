@@ -14,8 +14,8 @@ android {
         applicationId = "com.karim.hosoon"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
     }
 
     // Personal app: a fixed key kept in the repo so every build (any machine) can update the installed app.

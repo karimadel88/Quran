@@ -48,6 +48,18 @@ class MigrationAndHadithTest {
         assertTrue(d.hadiths.zipWithNext().all { (a, b) -> a.bukhari < b.bukhari })
         assertTrue(d.hadiths.all { it.text.isNotBlank() && it.explanation.isNotBlank() && "البخاري" in it.reference })
         assertEquals("1.8.0", d.version)
+        // The text to memorize is Bukhari's own, starting from the companion.
+        val h1 = d.hadiths.first()
+        assertTrue(h1.text.startsWith("سَمِعْتُ عُمَرَ"))
+        val bare = { t: String -> t.filter { it !in '\u064B'..'\u065F' && it != '\u0670' } }
+        assertTrue("إنما الأعمال بالنيات" in bare(h1.text))
+        assertTrue(bare(h1.isnad).startsWith("حدثنا الحميدي"))
+        assertTrue(d.hadiths.all { it.bukhariText.isNotBlank() && it.text.isNotBlank() })
+        // Corrected numbers: "لا يزني الزاني" is Bukhari 2475 (the encyclopedia cites 57).
+        val zina = d.hadiths.first { it.bukhari == 2475 }
+        assertEquals(listOf(57), zina.citedNums)
+        assertEquals("search", zina.numberVerifiedBy)
+        assertTrue("يَزْنِي" in zina.bukhariText)
 
         val (first, done) = todaysHadith(d, emptyList(), 100)
         assertEquals(0, first!!.order); assertTrue(!done)
