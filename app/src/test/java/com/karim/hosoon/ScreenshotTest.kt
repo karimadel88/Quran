@@ -104,6 +104,7 @@ class ScreenshotTest {
         rule.onNodeWithText("إيه الآية اللي بعدها؟").performClick()
         shot("09_quiz_next")
         back()
+        waitText("هتختبر نفسك في إيه؟")
         rule.onNodeWithText("كمّل الآية").performClick()
         waitText("اظهر الإجابة")
         rule.onNodeWithText("اظهر الإجابة").performClick()
