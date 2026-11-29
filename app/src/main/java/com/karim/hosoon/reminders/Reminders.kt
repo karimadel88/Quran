@@ -66,25 +66,15 @@ object Reminders {
 
     /** Builds the message for a reminder from today's real plan; null means "don't notify". */
     suspend fun message(context: Context, kind: Int): Pair<String, String>? {
-        val app = context.applicationContext as HosoonApp
-        val s = app.settings.value
-        if (!s.onboarded) return null
-        QuranRepository.load(context)
-        val q = QuranRepository.data.value ?: return null
-        val db = app.db
-        val t = today()
-        val memorized = db.memorized().observeAll().first()
-        val sessions = db.sessions().observeAll().first()
-        val logs = db.dayLog().observeSince(t - 400).first()
-        val log = logs.firstOrNull { it.day == t }
-        val h = Halaqa.info(s, sessions, t)
-        val plan = Planner.plan(q, s, memorized, t, emptyList(), emptyList(), h)
-        val streak = Planner.streak(logs, t)
+        val today = TodaySummary.load(context) ?: return null
+        val s = today.settings
+        val q = today.quran
+        val h = today.halaqa
+        val plan = today.plan
+        val log = today.log
+        val streak = today.streak
         val name = if (s.userName.isNotBlank()) " يا ${s.userName}" else ""
-        val assignment = buildList {
-            if (h.assignmentNew.isNotEmpty()) add("تسميع ${pagesText(h.assignmentNew)}")
-            if (h.assignmentReview.isNotEmpty()) add("مراجعة ${pagesText(h.assignmentReview)}")
-        }.joinToString(" • ")
+        val assignment = today.assignmentText
         return when (kind) {
             KIND_MORNING -> when {
                 s.halaqaReminder && h.isToday && !h.loggedToday ->
@@ -139,6 +129,8 @@ class ReminderReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 Reminders.message(context, kind)?.let { (title, text) -> Reminders.post(context, kind, title, text) }
+                // A new day may have started: keep the home-screen widget current.
+                com.karim.hosoon.widget.HosoonWidget.updateAll(context)
             } finally {
                 pending.finish()
             }
@@ -150,6 +142,48 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             Reminders.schedule(context, (context.applicationContext as HosoonApp).settings.value)
+        }
+    }
+}
+
+/** Everything about "today" that reminders and the widget need, computed outside the UI. */
+class TodaySummary(
+    val settings: Settings,
+    val quran: com.karim.hosoon.data.QuranData,
+    val plan: com.karim.hosoon.plan.DailyPlan,
+    val halaqa: com.karim.hosoon.plan.HalaqaInfo,
+    val log: com.karim.hosoon.data.DayLog?,
+    val streak: Int,
+    val done: List<Boolean>,
+) {
+    val assignmentText: String = buildList {
+        if (halaqa.assignmentNew.isNotEmpty()) add("تسميع ${pagesText(halaqa.assignmentNew)}")
+        if (halaqa.assignmentReview.isNotEmpty()) add("مراجعة ${pagesText(halaqa.assignmentReview)}")
+    }.joinToString(" • ")
+
+    companion object {
+        suspend fun load(context: Context): TodaySummary? {
+            val app = context.applicationContext as HosoonApp
+            val s = app.settings.value
+            if (!s.onboarded) return null
+            QuranRepository.load(context)
+            val q = QuranRepository.data.value ?: return null
+            val db = app.db
+            val t = today()
+            val memorized = db.memorized().observeAll().first()
+            val sessions = db.sessions().observeAll().first()
+            val logs = db.dayLog().observeSince(t - 400).first()
+            val log = logs.firstOrNull { it.day == t }
+            val h = Halaqa.info(s, sessions, t)
+            val plan = Planner.plan(q, s, memorized, t, emptyList(), emptyList(), h)
+            val done = listOf(
+                log?.reading == true,
+                log?.prepWeekly == true || log?.prepNightly == true,
+                log?.nearReview == true || plan.near.isEmpty(),
+                log?.farReview == true || plan.far.isEmpty(),
+                log?.newMemo == true,
+            )
+            return TodaySummary(s, q, plan, h, log, Planner.streak(logs, t), done)
         }
     }
 }

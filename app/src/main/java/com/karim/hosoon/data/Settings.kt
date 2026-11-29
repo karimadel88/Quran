@@ -38,6 +38,8 @@ data class Settings(
     val seenBadges: Set<String> = emptySet(),
     val celebratedDay: Long = -1,
     val hadithEnabled: Boolean = true,
+    /** Mushaf colors: 0 تلقائي (بالليل أو لو الموبايل داكن)، 1 نهاري، 2 ليلي. */
+    val mushafNightMode: Int = 0,
 )
 
 class SettingsRepo(context: Context) {
@@ -75,6 +77,7 @@ class SettingsRepo(context: Context) {
             seenBadges = prefs.getString("seenBadges", "")!!.split(',').filter { it.isNotBlank() }.toSet(),
             celebratedDay = prefs.getLong("celebratedDay", d.celebratedDay),
             hadithEnabled = prefs.getBoolean("hadithEnabled", d.hadithEnabled),
+            mushafNightMode = prefs.getInt("mushafNightMode", d.mushafNightMode),
         )
     }
 
@@ -107,6 +110,7 @@ class SettingsRepo(context: Context) {
             .putString("seenBadges", s.seenBadges.joinToString(","))
             .putLong("celebratedDay", s.celebratedDay)
             .putBoolean("hadithEnabled", s.hadithEnabled)
+            .putInt("mushafNightMode", s.mushafNightMode)
             .apply()
         _flow.value = s
     }

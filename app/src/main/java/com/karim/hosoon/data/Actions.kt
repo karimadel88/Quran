@@ -10,11 +10,13 @@ object Actions {
     suspend fun setMemorized(pages: List<Int>, memorized: Boolean, day: Long = today()) {
         if (memorized) db.memorized().insertAll(pages.map { MemorizedPage(it, System.currentTimeMillis(), day) })
         else db.memorized().deletePages(pages)
+        com.karim.hosoon.widget.HosoonWidget.refresh(HosoonApp.instance)
     }
 
     suspend fun updateDay(day: Long = today(), f: (DayLog) -> DayLog) {
         val cur = db.dayLog().get(day) ?: DayLog(day)
         db.dayLog().upsert(f(cur))
+        com.karim.hosoon.widget.HosoonWidget.refresh(HosoonApp.instance)
     }
 
     /** Marks the reading fortress done/undone and moves the reading position. */

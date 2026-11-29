@@ -1,5 +1,26 @@
 package com.karim.hosoon.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalContext
+import com.karim.hosoon.player.PlayerBus
+import com.karim.hosoon.player.PlayerState
+import com.karim.hosoon.player.RepeatRequest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -76,20 +97,38 @@ fun MushafScreen(pageArg: Int) {
     WithQuran { q -> Mushaf(q, pageArg) }
 }
 
+/** Starts plain listening (no repetition) from an ayah to the end of its juz, staying in the mushaf. */
+fun listenFrom(context: android.content.Context, q: QuranData, from: Ayah) {
+    val s = HosoonApp.instance.settings.value
+    val end = q.ayahs.last { it.juz == from.juz }.index
+    PlayerBus.start(context, RepeatRequest(from.index, end, s.reciter, 1, 1, 0, s.speed))
+}
+
 @Composable
 private fun Mushaf(q: QuranData, pageArg: Int) {
     val nav = LocalNav.current
+    val context = LocalContext.current
     val repo = HosoonApp.instance.settings
     val s by repo.flow.collectAsState()
     val scope = rememberCoroutineScope()
     val snap = rememberAppSnapshot()
+    val player by PlayerBus.state.collectAsState()
     val initial = (if (pageArg in 1..PAGE_COUNT) pageArg else s.lastPage) - 1
     val pager = rememberPagerState(initialPage = initial) { PAGE_COUNT }
     val page = pager.currentPage + 1
     var selected by remember { mutableStateOf<Ayah?>(null) }
     var showGoto by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    val colors = mushafColors(s.mushafNightMode)
+    val playing = player.running && player.current in q.ayahs.indices
+    val current = if (playing) q.ayahs[player.current] else null
 
     LaunchedEffect(page) { repo.update { it.copy(lastPage = page) } }
+    // Follow the reciter: turn to the page of the ayah being recited.
+    LaunchedEffect(current?.index) {
+        val p = current?.page ?: return@LaunchedEffect
+        if (p != pager.currentPage + 1) pager.animateScrollToPage(p - 1)
+    }
 
     val memorized = page in snap.memorizedSet
     val first = q.page(page).first()
@@ -98,23 +137,42 @@ private fun Mushaf(q: QuranData, pageArg: Int) {
         subtitle = "صفحة ${page.ar()} • الجزء ${first.juz.ar()} • الحزب ${first.hizb.ar()}" + if (memorized) " • محفوظة ✓" else "",
         back = nav.previousBackStackEntry != null && pageArg > 0,
         actions = {
-            IconButton(onClick = { showGoto = true }) { Icon(Icons.Default.Search, "روح لـ") }
-            IconButton(onClick = { nav.navigate(Routes.hide(page)) }) { Icon(Icons.Default.VisibilityOff, "إخفاء") }
-            IconButton(onClick = { nav.navigate(Routes.record(page)) }) { Icon(Icons.Default.Mic, "تسجيل") }
+            IconButton(onClick = { if (playing) PlayerBus.stop(context) else listenFrom(context, q, first) }) {
+                Icon(if (playing) Icons.Default.Stop else Icons.Default.Headphones, if (playing) "وقّف" else "استمع للصفحة")
+            }
+            IconButton(onClick = { repo.update { it.copy(mushafNightMode = (it.mushafNightMode + 1) % 3) } }) {
+                Icon(
+                    when (s.mushafNightMode) { 1 -> Icons.Default.LightMode; 2 -> Icons.Default.DarkMode; else -> Icons.Default.BrightnessAuto },
+                    when (s.mushafNightMode) { 1 -> "وضع النهار"; 2 -> "وضع الليل"; else -> "تلقائي" },
+                )
+            }
             IconButton(onClick = { scope.launch { Actions.setMemorized(listOf(page), !memorized, day = 0L) } }) {
                 Icon(if (memorized) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, "محفوظة")
             }
+            IconButton(onClick = { showGoto = true }) { Icon(Icons.Default.Search, "روح لـ") }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "المزيد") }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem(text = { Text("إخفاء تدريجي") }, leadingIcon = { Icon(Icons.Default.VisibilityOff, null) }, onClick = { menu = false; nav.navigate(Routes.hide(page)) })
+                    DropdownMenuItem(text = { Text("سجّل تسميعك") }, leadingIcon = { Icon(Icons.Default.Mic, null) }, onClick = { menu = false; nav.navigate(Routes.record(page)) })
+                    DropdownMenuItem(text = { Text("كرر الصفحة") }, leadingIcon = { Icon(Icons.Default.Repeat, null) }, onClick = { menu = false; nav.navigate(playerRoute(q, page)) })
+                }
+            }
         },
     ) { pad ->
-        HorizontalPager(pager, Modifier.fillMaxSize().padding(pad), beyondViewportPageCount = 1) { idx ->
-            val p = idx + 1
-            PageContent(
-                q, p, s.fontSize,
-                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
-                words = mistakeWords(snap.mistakes.filter { it.page == p }),
-                highlight = setOfNotNull(selected?.index),
-                onTapAyah = { selected = it },
-            )
+        Column(Modifier.fillMaxSize().padding(pad).background(colors.surround)) {
+            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { idx ->
+                val p = idx + 1
+                PageContent(
+                    q, p, s.fontSize,
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
+                    words = mistakeWords(snap.mistakes.filter { it.page == p }),
+                    highlight = setOfNotNull(selected?.index, current?.index),
+                    colors = colors,
+                    onTapAyah = { selected = it },
+                )
+            }
+            if (player.running || player.error != null) MiniPlayer(q, player)
         }
     }
 
@@ -128,10 +186,47 @@ private fun Mushaf(q: QuranData, pageArg: Int) {
     }
 }
 
+/** Compact playback bar shown under the mushaf page while the reciter is playing. */
+@Composable
+private fun MiniPlayer(q: QuranData, st: PlayerState) {
+    val context = LocalContext.current
+    val nav = LocalNav.current
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).clickable { nav.navigate("player") }) {
+                val a = st.current.takeIf { it in q.ayahs.indices }?.let { q.ayahs[it] }
+                Text(a?.let { q.ayahLabel(it) } ?: "", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                val r = st.request
+                Text(
+                    when {
+                        st.error != null -> st.error
+                        st.loading -> "بيحمّل الصوت…"
+                        st.inGap -> "دورك… ردّد الآية"
+                        r != null && (r.repeatEach > 1 || r.repeatRange != 1) -> "تكرار ${st.eachCount.ar()}/${r.repeatEach.ar()}"
+                        else -> "الصفحة بتقلب مع القارئ"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (st.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            if (st.running) {
+                IconButton(onClick = { PlayerBus.prev(context) }) { Icon(Icons.Default.SkipNext, "اللي قبل") }
+                FilledIconButton(onClick = { PlayerBus.togglePause(context) }) {
+                    Icon(if (st.paused) Icons.Default.PlayArrow else Icons.Default.Pause, "تشغيل/إيقاف")
+                }
+                IconButton(onClick = { PlayerBus.next(context) }) { Icon(Icons.Default.SkipPrevious, "اللي بعد") }
+                IconButton(onClick = { PlayerBus.stop(context) }) { Icon(Icons.Default.Close, "إنهاء") }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AyahSheet(q: QuranData, a: Ayah, mistakes: List<Mistake>, onDismiss: () -> Unit) {
     val nav = LocalNav.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var addingMistake by remember { mutableStateOf(false) }
     var word by remember { mutableIntStateOf(-1) }
@@ -144,7 +239,7 @@ fun AyahSheet(q: QuranData, a: Ayah, mistakes: List<Mistake>, onDismiss: () -> U
             Text(a.text, style = TextStyle(fontFamily = QuranFont, fontSize = 22.sp, lineHeight = 42.sp), modifier = Modifier.padding(vertical = 8.dp))
             if (!addingMistake) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ActionChip("استمع من هنا", Icons.Default.Headphones) { onDismiss(); nav.navigate(Routes.player(a.index, q.page(a.page).last().index) + "&listen=1") }
+                    ActionChip("استمع من هنا", Icons.Default.Headphones) { onDismiss(); listenFrom(context, q, a) }
                     ActionChip("كرر الآية", Icons.Default.Repeat) { onDismiss(); nav.navigate(Routes.player(a.index, a.index)) }
                     ActionChip("كرر لآخر الصفحة", Icons.Default.Repeat) { onDismiss(); nav.navigate(Routes.player(a.index, q.page(a.page).last().index)) }
                     ActionChip("سجّل خطأ", Icons.Default.Warning) { addingMistake = true }

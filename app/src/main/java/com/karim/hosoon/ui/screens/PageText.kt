@@ -43,9 +43,37 @@ import com.karim.hosoon.ui.QuranFont
 import com.karim.hosoon.ui.Saffron
 import com.karim.hosoon.ui.Turquoise
 
-private val AyahGold = Color(0xFFB07A12)
-private val PaperLight = Color(0xFFFFFEFA)
-private val PaperDark = Color(0xFF131D2B)
+/** Colors of a mushaf page. Night is a warm, low-glare palette for reading in the dark. */
+data class MushafColors(
+    val paper: Color, val ink: Color, val marker: Color, val frameOuter: Color, val frameInner: Color,
+    val band: Color, val bandText: Color, val margin: Color, val selection: Color, val surround: Color,
+)
+
+val MushafDay = MushafColors(
+    paper = Color(0xFFFFFEFA), ink = Color(0xFF17202B), marker = Color(0xFFB07A12), frameOuter = Saffron,
+    frameInner = Turquoise.copy(alpha = 0.6f), band = Color(0xFFF8EACB), bandText = Color(0xFF1F3D63),
+    margin = Color(0xFF55606C), selection = Color(0xFFF8EACB), surround = Color(0xFFF3F5F1),
+)
+
+val MushafNight = MushafColors(
+    paper = Color(0xFF17140F), ink = Color(0xFFE8DEC6), marker = Color(0xFFC9993A), frameOuter = Color(0xFF8C6A28),
+    frameInner = Color(0xFF3E5A57), band = Color(0xFF2A2318), bandText = Color(0xFFE2C27A),
+    margin = Color(0xFF9C9180), selection = Color(0xFF3A3020), surround = Color(0xFF0E0C09),
+)
+
+/** Resolves the mushaf palette: 0 = automatic (dark phone theme, or between 7 pm and 5 am), 1 = day, 2 = night. */
+@Composable
+fun mushafColors(mode: Int): MushafColors {
+    val systemDark = isSystemInDarkTheme()
+    val hour = java.time.LocalTime.now().hour
+    val night = when (mode) {
+        1 -> false
+        2 -> true
+        else -> systemDark || hour >= 19 || hour < 5
+    }
+    return if (night) MushafNight else MushafDay
+}
+
 
 const val BASMALA = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ"
 
@@ -68,13 +96,13 @@ private const val MARKER_EM = 1.05f
 
 /** The ayah-end medallion: a small double circle with the ayah number inside, as in the printed mushaf. */
 @Composable
-private fun AyahMarker(n: Int, fs: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
+private fun AyahMarker(n: Int, fs: androidx.compose.ui.unit.TextUnit, color: Color, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     val d = with(density) { (fs * MARKER_EM).toDp() }
     Box(
         modifier.size(d).drawBehind {
-            drawCircle(AyahGold, radius = size.minDimension / 2 - 1.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
-            drawCircle(AyahGold.copy(alpha = 0.45f), radius = size.minDimension / 2 - 3.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(0.6.dp.toPx()))
+            drawCircle(color, radius = size.minDimension / 2 - 1.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
+            drawCircle(color.copy(alpha = 0.45f), radius = size.minDimension / 2 - 3.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(0.6.dp.toPx()))
         },
         contentAlignment = Alignment.Center,
     ) {
@@ -82,7 +110,7 @@ private fun AyahMarker(n: Int, fs: androidx.compose.ui.unit.TextUnit, modifier: 
         Text(
             digits,
             style = TextStyle(fontFamily = com.karim.hosoon.ui.PlexFont, fontSize = fs * (if (digits.length >= 3) 0.34f else 0.42f), lineHeight = fs * 0.5f),
-            color = AyahGold, maxLines = 1, softWrap = false,
+            color = color, maxLines = 1, softWrap = false,
         )
     }
 }
@@ -99,29 +127,28 @@ fun PageContent(
     modifier: Modifier = Modifier,
     words: WordRender = PlainWords,
     highlight: Set<Int> = emptySet(),
+    colors: MushafColors = if (isSystemInDarkTheme()) MushafNight else MushafDay,
     onTapAyah: (Ayah) -> Unit = {},
 ) {
-    val dark = isSystemInDarkTheme()
-    val paper = if (dark) PaperDark else PaperLight
     val first = q.page(page).first()
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // Inside a scrolling parent the height is unbounded: use the printed page's proportions.
         val pageHeight: Dp = if (constraints.hasBoundedHeight) maxHeight else maxWidth * 1.55f
         Column(
             Modifier.fillMaxWidth().height(pageHeight)
-                .background(paper, RoundedCornerShape(6.dp))
-                .border(1.5.dp, Saffron, RoundedCornerShape(6.dp))
+                .background(colors.paper, RoundedCornerShape(6.dp))
+                .border(1.5.dp, colors.frameOuter, RoundedCornerShape(6.dp))
                 .padding(3.dp)
-                .border(0.8.dp, Turquoise.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                .border(0.8.dp, colors.frameInner, RoundedCornerShape(4.dp))
                 .padding(horizontal = 10.dp, vertical = 4.dp),
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
-                Text(q.pageSurahNames(page), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("الجزء ${first.juz.ar()}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(q.pageSurahNames(page), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = colors.margin)
+                Text("الجزء ${first.juz.ar()}", style = MaterialTheme.typography.labelSmall, color = colors.margin)
             }
-            MushafLines(q, page, Modifier.weight(1f).fillMaxWidth(), words, highlight, onTapAyah)
+            MushafLines(q, page, Modifier.weight(1f).fillMaxWidth(), words, highlight, colors, onTapAyah)
             Text(page.ar(), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelMedium, color = AyahGold)
+                style = MaterialTheme.typography.labelMedium, color = colors.marker)
         }
     }
 }
@@ -133,13 +160,14 @@ private fun MushafLines(
     modifier: Modifier,
     words: WordRender,
     highlight: Set<Int>,
+    colors: MushafColors,
     onTapAyah: (Ayah) -> Unit,
 ) {
     val lines = remember(page) { q.pageLines(page) }
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val ink = MaterialTheme.colorScheme.onSurface
-    val selBg = MaterialTheme.colorScheme.tertiaryContainer
+    val ink = colors.ink
+    val selBg = colors.selection
     val special = page <= 2
     BoxWithConstraints(modifier) {
         val slots = if (special) 15 else lines.size.coerceAtLeast(15)
@@ -167,7 +195,7 @@ private fun MushafLines(
             lines.forEachIndexed { i, line ->
                 Box(Modifier.fillMaxWidth().height(lineH), contentAlignment = Alignment.Center) {
                     when (line) {
-                        is PageLine.Header -> SurahBand(q.surah(line.surah).name, fs)
+                        is PageLine.Header -> SurahBand(q.surah(line.surah).name, fs, colors)
                         PageLine.Basmala -> Text(BASMALA, style = style, textAlign = TextAlign.Center)
                         is PageLine.Words -> {
                             val natural = widths[i] * scale
@@ -187,7 +215,7 @@ private fun MushafLines(
                                         maxLines = 1, softWrap = false,
                                         modifier = tap.then(if (selected) Modifier.background(selBg, RoundedCornerShape(4.dp)) else Modifier),
                                     )
-                                    if (w.endsAyah) AyahMarker(w.ayah.ayah, fs, tap.then(if (selected) Modifier.background(selBg, RoundedCornerShape(50)) else Modifier))
+                                    if (w.endsAyah) AyahMarker(w.ayah.ayah, fs, colors.marker, tap.then(if (selected) Modifier.background(selBg, RoundedCornerShape(50)) else Modifier))
                                 }
                             }
                         }
@@ -199,14 +227,14 @@ private fun MushafLines(
 }
 
 @Composable
-private fun SurahBand(name: String, fs: androidx.compose.ui.unit.TextUnit) {
+private fun SurahBand(name: String, fs: androidx.compose.ui.unit.TextUnit, colors: MushafColors = MushafDay) {
     Box(
         Modifier.fillMaxWidth().padding(vertical = 2.dp)
-            .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(50))
-            .border(1.dp, Saffron, RoundedCornerShape(50)),
+            .background(colors.band, RoundedCornerShape(50))
+            .border(1.dp, colors.frameOuter, RoundedCornerShape(50)),
         contentAlignment = Alignment.Center,
     ) {
-        Text("سُورَةُ $name", style = TextStyle(fontFamily = QuranFont, fontSize = fs * 0.95f), color = MaterialTheme.colorScheme.primary)
+        Text("سُورَةُ $name", style = TextStyle(fontFamily = QuranFont, fontSize = fs * 0.95f), color = colors.bandText)
     }
 }
 

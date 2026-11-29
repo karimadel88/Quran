@@ -20,4 +20,9 @@ class MainActivity : ComponentActivity() {
         val open = intent?.getStringExtra("open")
         setContent { HosoonTheme { AppRoot(open) } }
     }
+
+    override fun onStop() {
+        super.onStop()
+        com.karim.hosoon.widget.HosoonWidget.refresh(this)
+    }
 }

@@ -278,6 +278,7 @@ fun SessionEditScreen(id: Long) {
                         scope.launch {
                             val toSave = s!!
                             db.sessions().upsert(toSave)
+                            com.karim.hosoon.widget.HosoonWidget.refresh(context)
                             val nf = toSave.newFrom
                             if (toSave.attended && markMemorized && nf != null && toSave.grade < 4) {
                                 val nt = toSave.newTo ?: nf
