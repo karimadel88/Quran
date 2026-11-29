@@ -154,6 +154,8 @@ private fun HomeContent(q: QuranData) {
 
             item { HalaqaPanel(q, halaqa, t, plan) }
 
+            if (settings.hadithEnabled) item { DailyHadithBlock(snap, t) }
+
             item {
                 SectionHeading("ورد النهارده", trailing = "${done.count { it }.ar()} من ٥")
                 Surface(
@@ -166,8 +168,6 @@ private fun HomeContent(q: QuranData) {
                     }
                 }
             }
-
-            if (settings.hadithEnabled) item { DailyHadithBlock(snap, t) }
 
             item { DailyReminderBlock(q, t) }
 
@@ -447,28 +447,43 @@ private fun DailyHadithBlock(snap: AppSnapshot, t: Long) {
     val nav = LocalNav.current
     val d = com.karim.hosoon.data.HadithRepository.data.collectAsState().value ?: return
     val (h, doneToday) = todaysHadith(d, snap.hadiths, t)
-    SectionHeading("حديث اليوم", trailing = "${snap.hadiths.size.ar()} من ${d.hadiths.size.ar()}")
     Surface(
         onClick = { nav.navigate("hadith?pos=${h?.order ?: -1}") },
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = Color.Transparent,
         shape = MaterialTheme.shapes.large,
-        modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).fillMaxWidth(),
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.background(Brush.verticalGradient(listOf(NightSoft, Night))).padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("حديث اليوم", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = Saffron)
+                Text("${snap.hadiths.size.ar()} من ${d.hadiths.size.ar()}", style = MaterialTheme.typography.labelMedium, color = Limestone)
+            }
             if (h == null) {
-                Text("ما شاء الله، حفظت كل الأحاديث. راجعها من قايمة الأحاديث.", style = MaterialTheme.typography.bodyLarge)
+                Text("ما شاء الله، حفظت كل الأحاديث. راجعها من قايمة الأحاديث.", style = MaterialTheme.typography.bodyLarge, color = Color.White)
                 return@Column
             }
+            Text(
+                "صحيح البخاري ${h.bukhari.ar()}" + (h.categories.firstOrNull()?.let { " • $it" } ?: ""),
+                style = MaterialTheme.typography.labelMedium, color = Limestone,
+            )
+            Text(
+                "«${h.title}»",
+                Modifier.padding(vertical = 10.dp),
+                style = TextStyle(fontFamily = QuranFont, fontSize = 24.sp, lineHeight = 46.sp),
+                color = Color.White, maxLines = 4,
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (doneToday) "حفظت حديث النهارده ✓" else "الحديث ${(h.order + 1).ar()} • صحيح البخاري ${h.bukhari.ar()}",
-                    Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
-                    color = if (doneToday) Turquoise else MaterialTheme.colorScheme.secondary,
-                )
+                if (doneToday) {
+                    Icon(Icons.Default.Check, null, tint = Saffron)
+                    Text("  حفظته النهارده. راجعه بالليل، وبكرة حديث جديد.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = Limestone)
+                } else {
+                    Text("اقرأ الشرح واحفظه بالإخفاء التدريجي.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Limestone)
+                    Button(
+                        onClick = { nav.navigate("hadith?pos=${h.order}") },
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Saffron, contentColor = Night),
+                    ) { Text("احفظه") }
+                }
             }
-            Text(h.title, Modifier.padding(top = 6.dp), style = TextStyle(fontFamily = QuranFont, fontSize = 21.sp, lineHeight = 40.sp), maxLines = 3)
-            Text(if (doneToday) "راجعه بالليل مرة، وبكرة حديث جديد." else "اقرأه مع شرحه، واحفظه بالإخفاء التدريجي.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

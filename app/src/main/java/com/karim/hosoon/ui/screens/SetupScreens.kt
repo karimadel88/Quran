@@ -267,8 +267,17 @@ fun SettingsScreen() {
                 androidx.compose.material3.Switch(s.halaqaReminder, { v -> upd { it.copy(halaqaReminder = v) } })
             }
 
+            SectionTitle("المصحف")
+            Text("شكل الصفحة:")
+            listOf(0 to "صفحات المصحف (١٥ سطر زي المطبوع)", 1 to "نص متصل (تقدر تكبّر الخط)").forEach { (v, label) ->
+                Row(Modifier.fillMaxWidth().clickable { upd { it.copy(mushafLayout = v) } }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = s.mushafLayout == v, onClick = { upd { it.copy(mushafLayout = v) } })
+                    Text(label)
+                }
+            }
+            if (s.mushafLayout == 1) Stepper("حجم خط المصحف", s.fontSize, 16..40, { v -> upd { it.copy(fontSize = v) } })
+
             SectionTitle("عام")
-            Stepper("حجم خط المصحف", s.fontSize, 16..40, { v -> upd { it.copy(fontSize = v) } })
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
             Text(
                 "نص المصحف: الرسم العثماني من مشروع تنزيل، وتقسيم صفحات مصحف المدينة. الخطوط: أميري قرآن، ريم كوفي، IBM Plex Sans Arabic. الصوت: everyayah.com.",

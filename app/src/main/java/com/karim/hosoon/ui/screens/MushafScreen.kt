@@ -3,6 +3,7 @@ package com.karim.hosoon.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
@@ -155,6 +156,11 @@ private fun Mushaf(q: QuranData, pageArg: Int) {
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem(text = { Text("إخفاء تدريجي") }, leadingIcon = { Icon(Icons.Default.VisibilityOff, null) }, onClick = { menu = false; nav.navigate(Routes.hide(page)) })
                     DropdownMenuItem(text = { Text("سجّل تسميعك") }, leadingIcon = { Icon(Icons.Default.Mic, null) }, onClick = { menu = false; nav.navigate(Routes.record(page)) })
+                    DropdownMenuItem(
+                        text = { Text(if (s.mushafLayout == 0) "اعرضه نص متصل" else "اعرضه صفحات مصحف") },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) },
+                        onClick = { menu = false; repo.update { it.copy(mushafLayout = 1 - it.mushafLayout) } },
+                    )
                     DropdownMenuItem(text = { Text("كرر الصفحة") }, leadingIcon = { Icon(Icons.Default.Repeat, null) }, onClick = { menu = false; nav.navigate(playerRoute(q, page)) })
                 }
             }

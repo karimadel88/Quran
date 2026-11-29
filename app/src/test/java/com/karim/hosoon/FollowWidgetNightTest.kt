@@ -62,7 +62,7 @@ class FollowWidgetNightTest {
             current = cur, eachCount = 1, rangeCount = 1,
         )
         ActivityScenario.launch(MainActivity::class.java)
-        waitText("ورد النهارده")
+        waitText("حديث اليوم")
         rule.onNodeWithText("المصحف").performClick()
         waitText("الصفحة بتقلب مع القارئ")
         rule.waitForIdle()

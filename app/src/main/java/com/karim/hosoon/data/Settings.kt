@@ -40,6 +40,8 @@ data class Settings(
     val hadithEnabled: Boolean = true,
     /** Mushaf colors: 0 تلقائي (بالليل أو لو الموبايل داكن)، 1 نهاري، 2 ليلي. */
     val mushafNightMode: Int = 0,
+    /** 0 = صفحات المصحف (١٥ سطر)، 1 = نص متصل. */
+    val mushafLayout: Int = 0,
 )
 
 class SettingsRepo(context: Context) {
@@ -78,6 +80,7 @@ class SettingsRepo(context: Context) {
             celebratedDay = prefs.getLong("celebratedDay", d.celebratedDay),
             hadithEnabled = prefs.getBoolean("hadithEnabled", d.hadithEnabled),
             mushafNightMode = prefs.getInt("mushafNightMode", d.mushafNightMode),
+            mushafLayout = prefs.getInt("mushafLayout", d.mushafLayout),
         )
     }
 
@@ -111,6 +114,7 @@ class SettingsRepo(context: Context) {
             .putLong("celebratedDay", s.celebratedDay)
             .putBoolean("hadithEnabled", s.hadithEnabled)
             .putInt("mushafNightMode", s.mushafNightMode)
+            .putInt("mushafLayout", s.mushafLayout)
             .apply()
         _flow.value = s
     }

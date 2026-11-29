@@ -14,6 +14,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +38,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -130,6 +139,11 @@ fun PageContent(
     colors: MushafColors = if (isSystemInDarkTheme()) MushafNight else MushafDay,
     onTapAyah: (Ayah) -> Unit = {},
 ) {
+    val settings = com.karim.hosoon.HosoonApp.instance.settings.flow.collectAsState().value
+    if (settings.mushafLayout == 1) {
+        FlowingPage(q, page, settings.fontSize, modifier, words, highlight, colors, onTapAyah)
+        return
+    }
     val first = q.page(page).first()
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // Inside a scrolling parent the height is unbounded: use the printed page's proportions.
@@ -188,7 +202,10 @@ private fun MushafLines(
         val byWidth = base.value * (availW * 0.96f) / widest
         val byHeight = with(density) { (lineH * 0.50f).toSp().value }
         val fs = minOf(byWidth, byHeight, if (special) 26f else 40f).sp
-        val style = TextStyle(fontFamily = QuranFont, fontSize = fs, lineHeight = fs * 1.2f, color = ink)
+        val style = TextStyle(
+            fontFamily = QuranFont, fontSize = fs, lineHeight = fs * 1.9f, color = ink,
+            lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
+        )
         val scale = fs.value / base.value
 
         Column(Modifier.fillMaxSize(), verticalArrangement = if (special) Arrangement.Center else Arrangement.Top) {
@@ -196,7 +213,7 @@ private fun MushafLines(
                 Box(Modifier.fillMaxWidth().height(lineH), contentAlignment = Alignment.Center) {
                     when (line) {
                         is PageLine.Header -> SurahBand(q.surah(line.surah).name, fs, colors)
-                        PageLine.Basmala -> Text(BASMALA, style = style, textAlign = TextAlign.Center)
+                        PageLine.Basmala -> Text(BASMALA, style = style, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
                         is PageLine.Words -> {
                             val natural = widths[i] * scale
                             val justify = !special && natural > availW * 0.72f
@@ -212,7 +229,7 @@ private fun MushafLines(
                                     Text(
                                         txt,
                                         style = style.merge(st?.let { TextStyle(color = it.color, textDecoration = it.textDecoration) } ?: TextStyle()),
-                                        maxLines = 1, softWrap = false,
+                                        maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
                                         modifier = tap.then(if (selected) Modifier.background(selBg, RoundedCornerShape(4.dp)) else Modifier),
                                     )
                                     if (w.endsAyah) AyahMarker(w.ayah.ayah, fs, colors.marker, tap.then(if (selected) Modifier.background(selBg, RoundedCornerShape(50)) else Modifier))
@@ -227,17 +244,107 @@ private fun MushafLines(
 }
 
 @Composable
-private fun SurahBand(name: String, fs: androidx.compose.ui.unit.TextUnit, colors: MushafColors = MushafDay) {
+private fun SurahBand(name: String, fs: androidx.compose.ui.unit.TextUnit, colors: MushafColors = MushafDay, fill: Boolean = true) {
     Box(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp)
+        Modifier.fillMaxWidth().then(if (fill) Modifier.fillMaxHeight(0.86f) else Modifier.padding(vertical = 2.dp))
             .background(colors.band, RoundedCornerShape(50))
             .border(1.dp, colors.frameOuter, RoundedCornerShape(50)),
         contentAlignment = Alignment.Center,
     ) {
-        Text("سُورَةُ $name", style = TextStyle(fontFamily = QuranFont, fontSize = fs * 0.95f), color = colors.bandText)
+        Text(
+            "سُورَةُ $name",
+            style = TextStyle(
+                fontFamily = QuranFont, fontSize = fs * 0.82f, lineHeight = fs * 1.4f,
+                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
+            ),
+            color = colors.bandText, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
+        )
     }
 }
 
 /** Kept for the ayah sheet and other single-ayah views. */
 @Composable
-fun SurahHeader(name: String) = SurahBand(name, 22.sp)
+fun SurahHeader(name: String) = SurahBand(name, 24.sp, fill = false)
+
+/** The earlier continuous-text view: ayahs flow as paragraphs, scrolling vertically. */
+@Composable
+private fun FlowingPage(
+    q: QuranData,
+    page: Int,
+    fontSize: Int,
+    modifier: Modifier,
+    words: WordRender,
+    highlight: Set<Int>,
+    colors: MushafColors,
+    onTapAyah: (Ayah) -> Unit,
+) {
+    val ayahs = q.page(page)
+    val blocks = remember(page) {
+        val out = mutableListOf<Pair<Int?, MutableList<Ayah>>>()
+        for (a in ayahs) {
+            if (a.ayah == 1 || out.isEmpty()) out += (if (a.ayah == 1) a.surah else null) to mutableListOf()
+            out.last().second += a
+        }
+        out
+    }
+    Column(
+        modifier.background(colors.paper, RoundedCornerShape(6.dp))
+            .border(1.dp, colors.frameOuter, RoundedCornerShape(6.dp))
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        blocks.forEach { (surahStart, list) ->
+            if (surahStart != null) {
+                SurahBand(q.surah(surahStart).name, (fontSize + 2).sp, colors, fill = false)
+                if (surahStart != 1 && surahStart != 9) {
+                    Text(BASMALA, Modifier.fillMaxWidth().padding(vertical = 4.dp), textAlign = TextAlign.Center, color = colors.ink,
+                        style = TextStyle(fontFamily = QuranFont, fontSize = fontSize.sp, lineHeight = (fontSize * 1.9).sp))
+                }
+            }
+            FlowingParagraph(list, fontSize, words, highlight, colors, onTapAyah)
+        }
+        Text(page.ar(), Modifier.fillMaxWidth().padding(12.dp), textAlign = TextAlign.Center, color = colors.marker, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun FlowingParagraph(
+    ayahs: List<Ayah>,
+    fontSize: Int,
+    words: WordRender,
+    highlight: Set<Int>,
+    colors: MushafColors,
+    onTapAyah: (Ayah) -> Unit,
+) {
+    val text = androidx.compose.ui.text.buildAnnotatedString {
+        ayahs.forEach { a ->
+            val start = length
+            val bg = if (a.index in highlight) colors.selection else Color.Unspecified
+            withStyle(SpanStyle(background = bg)) {
+                a.words.forEachIndexed { i, w ->
+                    val (t, style) = words(a, i, w)
+                    if (style != null) withStyle(style) { append(t) } else append(t)
+                    append(' ')
+                }
+                withStyle(SpanStyle(color = colors.marker)) { append("﴿${a.ayah.ar()}﴾") }
+            }
+            append(' ')
+            addStringAnnotation("a", a.index.toString(), start, length)
+        }
+    }
+    var layout by remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+    Text(
+        text,
+        style = TextStyle(fontFamily = QuranFont, fontSize = fontSize.sp, lineHeight = (fontSize * 2.0).sp, textAlign = TextAlign.Justify),
+        color = colors.ink,
+        onTextLayout = { layout = it },
+        modifier = Modifier.fillMaxWidth().pointerInput(ayahs) {
+            detectTapGestures { pos ->
+                val l = layout ?: return@detectTapGestures
+                val off = l.getOffsetForPosition(pos)
+                val idx = text.getStringAnnotations("a", off, off).firstOrNull()?.item?.toIntOrNull() ?: return@detectTapGestures
+                ayahs.firstOrNull { it.index == idx }?.let(onTapAyah)
+            }
+        },
+    )
+}

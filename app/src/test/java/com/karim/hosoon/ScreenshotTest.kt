@@ -77,7 +77,7 @@ class ScreenshotTest {
     @Test fun walkThroughScreens() {
         seed()
         launch()
-        waitText("٥. الحفظ الجديد")
+        waitText("حديث اليوم")
         rule.mainClock.advanceTimeBy(2000)
         shot("02_home")
         rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToIndex(2)
@@ -140,10 +140,10 @@ class ScreenshotTest {
     @Test fun hadithAndPlayer() {
         seed()
         launch()
-        waitText("ورد النهارده")
-        rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToIndex(3)
+        waitText("حديث اليوم")
+        rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToIndex(1)
         shot("18_home_hadith")
-        rule.onNodeWithText("إنما الأعمال", substring = true).performClick()
+        rule.onNodeWithText("احفظه").performClick()
         waitText("حديث للحفظ")
         shot("19_hadith")
         rule.onNodeWithText("أول حرف").performClick()
@@ -158,7 +158,7 @@ class ScreenshotTest {
     @Test fun otherScreens() {
         seed()
         launch()
-        waitText("٥. الحفظ الجديد")
+        waitText("حديث اليوم")
         rule.onNodeWithText("المصحف").performClick()
         waitText("الحزب")
         shot("04b_mushaf_p3")
@@ -168,6 +168,6 @@ class ScreenshotTest {
         shot("13_record")
         back()
         rule.onNodeWithText("الحصون").performClick()
-        waitText("ورد النهارده")
+        waitText("حديث اليوم")
     }
 }
